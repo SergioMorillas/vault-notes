@@ -2,7 +2,7 @@
   "name": "vault-notes",
   "displayName": "Vault Notes",
   "description": "Browse, link-graph and curate Markdown notes for Obsidian-style Markdown vaults, right inside VS Code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "SergioMorillasCarmona",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -24,7 +24,15 @@
     "vault",
     "wikilinks",
     "graph",
-    "knowledge base"
+    "knowledge base",
+    "obsidian",
+    "backlinks",
+    "zettelkasten",
+    "second brain",
+    "pkm",
+    "knowledge graph",
+    "note graph",
+    "folder graph"
   ],
   "extensionKind": [
     "workspace"
