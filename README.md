@@ -61,7 +61,15 @@ Disabled in untrusted workspaces.
 
 ## Screenshots
 
-<!-- TODO: add screenshots: Notes view, Graph local, Graph from folder, Cerebro -->
+![Notes view](media/screenshots/01-notes.png)
+
+![Local graph](media/screenshots/02-graph-local.png)
+
+![Graph from folder](media/screenshots/03-graph-folder.png)
+
+![Global graph with search](media/screenshots/04-graph-global.png)
+
+![Markdown preview next to the graph](media/screenshots/05-preview-graph.png)
 
 ## Development
 
