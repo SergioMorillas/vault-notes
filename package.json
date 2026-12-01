@@ -3,12 +3,12 @@
   "displayName": "Vault Notes",
   "description": "Browse, link-graph and curate Markdown notes for Obsidian-style Markdown vaults, right inside VS Code.",
   "version": "0.1.0",
-  "publisher": "smorillas",
+  "publisher": "SergioMorillasCarmona",
   "license": "MIT",
   "icon": "media/icon.png",
   "repository": {
     "type": "git",
-    "url": "TODO: repository URL"
+    "url": "https://github.com/SergioMorillas/vault-notes.git"
   },
   "engines": {
     "vscode": "^1.90.0"

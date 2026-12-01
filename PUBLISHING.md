@@ -1,14 +1,12 @@
 # Publishing
 
-`publisher` in `package.json` is a placeholder (`smorillas`): change it to the real Marketplace publisher ID before the first publish.
-
-The repository URL in `package.json` is also a TODO.
+Marketplace publisher: `SergioMorillasCarmona`.
 
 ## Release
 
 1. Bump `version` in `package.json` and add the entry to `CHANGELOG.md`.
 2. Commit, then tag and push: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
-3. `release.yml` runs on the tag: lint, typecheck, tests, build, `vsce package`, then publishes to the Marketplace, to Open VSX if `OVSX_PAT` is set, and creates a GitHub Release with the `.vsix`.
+3. `publish.yml` runs on the tag: lint, typecheck, tests, build, `vsce package`, then publishes to the Marketplace, to Open VSX if `OVSX_PAT` is set, and creates a GitHub Release with the `.vsix`.
 
 The workflow fails if the tag does not match `package.json`'s version.
 
@@ -17,7 +15,7 @@ The workflow fails if the tag does not match `package.json`'s version.
 Needed once:
 
 1. Create the publisher at <https://marketplace.visualstudio.com/manage> and use its ID as `publisher`.
-2. Trusted publishing (no PAT stored): in the publisher's settings add a federated identity for this GitHub repository and the workflow `release.yml`. `vsce publish --oidc` (vsce 4.x) exchanges the job's `id-token` for a short-lived Marketplace credential.
+2. Trusted publishing (no PAT stored): in the publisher's settings add a federated identity for this GitHub repository and the workflow `publish.yml` and the environment `marketplace`. `vsce publish --oidc` (vsce 4.x) exchanges the job's `id-token` for a short-lived Marketplace credential.
 3. Check the first release in the Actions log.
 
 Manual publish with a PAT instead:
