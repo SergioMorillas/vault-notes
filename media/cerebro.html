@@ -1,0 +1,132 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{csp}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style nonce="{{nonce}}">
+  :root {
+    --cerebro-fg: var(--vscode-foreground);
+    --cerebro-muted: var(--vscode-descriptionForeground);
+    --cerebro-border: var(--vscode-panel-border, var(--vscode-widget-border, #8884));
+    --cerebro-accent: var(--vscode-textLink-foreground, #3794ff);
+    --cerebro-warning: var(--vscode-editorWarning-foreground, #cca700);
+    --cerebro-hover: var(--vscode-list-hoverBackground, #8882);
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; color: var(--cerebro-fg); }
+  body { display: flex; flex-direction: column; font-family: var(--vscode-font-family); font-size: var(--vscode-font-size); }
+  #status { padding: 4px 8px; border-bottom: 1px solid var(--cerebro-border); color: var(--cerebro-muted); }
+  #status.busy { color: var(--cerebro-accent); }
+  #status.error { color: var(--cerebro-warning); }
+  #body { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px 12px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cerebro-muted);
+    margin: 12px 0 4px; font-weight: 600; }
+  .empty { color: var(--cerebro-muted); padding: 4px 0; }
+  .hit { padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+  .hit:hover { background: var(--cerebro-hover); }
+  .hit .title { font-weight: 600; }
+  .hit .fragment { color: var(--cerebro-muted); white-space: pre-wrap; }
+  .hit .path { color: var(--cerebro-muted); font-size: 11px; }
+  .pending { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 4px; }
+  .pending:hover { background: var(--cerebro-hover); }
+  .pending .info { flex: 1; min-width: 0; }
+  .pending .name { font-weight: 600; }
+  .pending .meta { color: var(--cerebro-muted); font-size: 11px; }
+  .pending button {
+    font: inherit; color: inherit; background: transparent; cursor: pointer;
+    border: 1px solid var(--cerebro-border); border-radius: 4px; padding: 1px 8px;
+  }
+  .pending button:hover:not(:disabled) { border-color: var(--cerebro-accent); }
+  .pending button:disabled { opacity: 0.4; cursor: default; }
+</style>
+</head>
+<body>
+<div id="status"></div>
+<div id="body">
+  <div id="search"></div>
+  <div id="pendientes"></div>
+</div>
+<script nonce="{{nonce}}">
+(function () {
+  const vscode = acquireVsCodeApi();
+
+  const statusEl = document.getElementById('status');
+  const searchEl = document.getElementById('search');
+  const pendientesEl = document.getElementById('pendientes');
+
+  let busy = false;
+
+  function send(op, fields) {
+    vscode.postMessage(Object.assign({ op: op }, fields || {}));
+  }
+
+  function el(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text) element.textContent = text;
+    return element;
+  }
+
+  function render(message) {
+    busy = Boolean(message.busy);
+    statusEl.textContent = busy ? 'Procesando…' : (message.status || '');
+    statusEl.className = busy ? 'busy' : (message.error ? 'error' : '');
+    renderSearch(message.search || []);
+    renderPendientes(message.pendientes || []);
+  }
+
+  function renderSearch(hits) {
+    searchEl.innerHTML = '';
+    if (hits.length === 0) return;
+    searchEl.appendChild(el('h2', '', 'Resultados (' + hits.length + ')'));
+    hits.forEach(function (hit) {
+      const row = el('div', 'hit');
+      row.appendChild(el('div', 'title', hit.titulo));
+      if (hit.fragmento) row.appendChild(el('div', 'fragment', hit.fragmento));
+      row.appendChild(el('div', 'path', hit.ruta));
+      row.addEventListener('click', function () { send('open', { ruta: hit.ruta }); });
+      searchEl.appendChild(row);
+    });
+  }
+
+  function renderPendientes(pendientes) {
+    pendientesEl.innerHTML = '';
+    pendientesEl.appendChild(el('h2', '', 'Pendientes (' + pendientes.length + ')'));
+    if (pendientes.length === 0) {
+      pendientesEl.appendChild(el('div', 'empty', 'No pending items.'));
+      return;
+    }
+    pendientes.forEach(function (pendiente) {
+      const row = el('div', 'pending');
+      const info = el('div', 'info');
+      info.appendChild(el('div', 'name', pendiente.nombre));
+      const meta = [pendiente.fecha, pendiente.origen].filter(Boolean).join(' · ');
+      if (meta) info.appendChild(el('div', 'meta', meta));
+      row.appendChild(info);
+      row.appendChild(pendingButton('Aprobar', busy, function () {
+        send('approve', { nombre: pendiente.nombre });
+      }));
+      row.appendChild(pendingButton('Rechazar', busy, function () {
+        send('reject', { nombre: pendiente.nombre });
+      }));
+      pendientesEl.appendChild(row);
+    });
+  }
+
+  function pendingButton(label, disabled, onClick) {
+    const button = el('button', '', label);
+    button.disabled = disabled;
+    button.addEventListener('click', onClick);
+    return button;
+  }
+
+  window.addEventListener('message', function (event) {
+    const message = event.data;
+    if (message && message.op === 'cerebro') render(message);
+  });
+
+  send('ready');
+})();
+</script>
+</body>
+</html>
