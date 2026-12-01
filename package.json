@@ -1,0 +1,285 @@
+{
+  "name": "vault-notes",
+  "displayName": "Vault Notes",
+  "description": "Browse, link-graph and curate Markdown notes for Obsidian-style Markdown vaults, right inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "smorillas",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "TODO: repository URL"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Notebooks",
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "markdown",
+    "notes",
+    "vault",
+    "wikilinks",
+    "graph",
+    "knowledge base"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "The cerebro integration runs an external program and is disabled in untrusted workspaces.",
+      "restrictedConfigurations": [
+        "vaultNotes.cerebro.path",
+        "vaultNotes.cerebro.vault"
+      ]
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "vaultNotes",
+          "title": "Vault Notes",
+          "icon": "media/activity.svg"
+        }
+      ],
+      "panel": [
+        {
+          "id": "vaultNotesPanel",
+          "title": "Vault Notes",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "vaultNotes": [
+        {
+          "id": "vaultNotes.notes",
+          "name": "Notes"
+        }
+      ],
+      "vaultNotesPanel": [
+        {
+          "type": "webview",
+          "id": "vaultNotes.graph",
+          "name": "Graph"
+        },
+        {
+          "type": "webview",
+          "id": "vaultNotes.cerebro",
+          "name": "Cerebro",
+          "when": "vaultNotes.cerebroEnabled"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "vaultNotes.notes",
+        "contents": "No vault selected.\n[Choose vault](command:vaultNotes.pickVault)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "vaultNotes.pickVault",
+        "title": "Vault Notes: Choose Vault",
+        "icon": "$(root-folder)"
+      },
+      {
+        "command": "vaultNotes.newNote",
+        "title": "Vault Notes: New Note",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "vaultNotes.projectNote",
+        "title": "Vault Notes: Project Note",
+        "icon": "$(notebook)"
+      },
+      {
+        "command": "vaultNotes.refresh",
+        "title": "Vault Notes: Refresh",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "vaultNotes.graphFromFolder",
+        "title": "Vault Notes: Graph from Folder…",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "vaultNotes.cerebro.addUrl",
+        "title": "Vault Notes: Cerebro Add URL",
+        "icon": "$(add)",
+        "enablement": "vaultNotes.cerebroEnabled"
+      },
+      {
+        "command": "vaultNotes.cerebro.addText",
+        "title": "Vault Notes: Cerebro Add Text",
+        "icon": "$(note)",
+        "enablement": "vaultNotes.cerebroEnabled"
+      },
+      {
+        "command": "vaultNotes.cerebro.search",
+        "title": "Vault Notes: Cerebro Search",
+        "icon": "$(search)",
+        "enablement": "vaultNotes.cerebroEnabled"
+      },
+      {
+        "command": "vaultNotes.cerebro.refresh",
+        "title": "Vault Notes: Cerebro Refresh Pending",
+        "icon": "$(refresh)",
+        "enablement": "vaultNotes.cerebroEnabled"
+      },
+      {
+        "command": "vaultNotes.cerebro.reindex",
+        "title": "Vault Notes: Cerebro Reindex",
+        "enablement": "vaultNotes.cerebroEnabled"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "vaultNotes.pickVault",
+          "when": "view == vaultNotes.notes",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vaultNotes.newNote",
+          "when": "view == vaultNotes.notes",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vaultNotes.projectNote",
+          "when": "view == vaultNotes.notes",
+          "group": "navigation@3"
+        },
+        {
+          "command": "vaultNotes.refresh",
+          "when": "view == vaultNotes.notes",
+          "group": "navigation@4"
+        },
+        {
+          "command": "vaultNotes.graphFromFolder",
+          "when": "view == vaultNotes.graph",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vaultNotes.cerebro.addUrl",
+          "when": "view == vaultNotes.cerebro",
+          "group": "navigation@1"
+        },
+        {
+          "command": "vaultNotes.cerebro.addText",
+          "when": "view == vaultNotes.cerebro",
+          "group": "navigation@2"
+        },
+        {
+          "command": "vaultNotes.cerebro.search",
+          "when": "view == vaultNotes.cerebro",
+          "group": "navigation@3"
+        },
+        {
+          "command": "vaultNotes.cerebro.refresh",
+          "when": "view == vaultNotes.cerebro",
+          "group": "navigation@4"
+        },
+        {
+          "command": "vaultNotes.cerebro.reindex",
+          "when": "view == vaultNotes.cerebro",
+          "group": "1_cerebro"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "vaultNotes.newNote",
+          "when": "view == vaultNotes.notes && viewItem == folder",
+          "group": "inline"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "vaultNotes.graphFromFolder",
+          "when": "explorerResourceIsFolder",
+          "group": "vaultNotes"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "vaultNotes.cerebro.addUrl",
+          "when": "vaultNotes.cerebroEnabled"
+        },
+        {
+          "command": "vaultNotes.cerebro.addText",
+          "when": "vaultNotes.cerebroEnabled"
+        },
+        {
+          "command": "vaultNotes.cerebro.search",
+          "when": "vaultNotes.cerebroEnabled"
+        },
+        {
+          "command": "vaultNotes.cerebro.refresh",
+          "when": "vaultNotes.cerebroEnabled"
+        },
+        {
+          "command": "vaultNotes.cerebro.reindex",
+          "when": "vaultNotes.cerebroEnabled"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Vault Notes",
+      "properties": {
+        "vaultNotes.vaults": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine-overridable",
+          "markdownDescription": "Absolute paths of the vault folders. If empty, the picker offers to add a folder."
+        },
+        "vaultNotes.projectNotesFolder": {
+          "type": "string",
+          "default": "Proyectos",
+          "markdownDescription": "Folder inside the vault where **Project Note** creates `<workspace name>.md`."
+        },
+        "vaultNotes.cerebro.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Path to the `cerebro` executable. Empty hides the Cerebro view."
+        },
+        "vaultNotes.cerebro.vault": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Vault folder used by `cerebro`. Passed to it as `CEREBRO_VAULT`; notes it reports open from here."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc --noEmit && node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "package": "vsce package",
+    "vscode:prepublish": "node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.17.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.18.0",
+    "vitest": "^2.1.0"
+  }
+}
