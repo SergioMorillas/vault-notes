@@ -7,7 +7,7 @@ import { extractLinks, joinRelative, type LinkTarget } from './links'
 const NOTE_EXT = '.md'
 const GHOST_PREFIX = 'ghost:'
 
-export const MAX_GLOBAL_NODES = 500
+export const MAX_GLOBAL_NODES = 5000
 export const MAX_LOCAL_DEPTH = 2
 export const MAX_FOLDER_DEPTH = 2
 

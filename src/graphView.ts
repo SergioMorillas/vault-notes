@@ -69,7 +69,7 @@ export class GraphView implements vscode.WebviewViewProvider {
   async resolveWebviewView(view: vscode.WebviewView): Promise<void> {
     this.view = view
     view.webview.options = { enableScripts: true }
-    view.webview.html = await renderPage(this.extensionUri, 'graph.html')
+    view.webview.html = await renderPage(this.extensionUri, 'graph.html', 'graphPage.js')
     view.webview.onDidReceiveMessage((message: PageToExtension) => void this.onMessage(message))
     view.onDidDispose(() => {
       this.view = undefined
