@@ -10,7 +10,6 @@ const MIN_SCREEN_RADIUS = 1.5
 const CULL_MARGIN = 40
 const GHOST_DASH = [3, 2]
 const LABEL_FONT_SIZE = 11
-const LABEL_GAP = 3
 const LABEL_HALO_WIDTH = 3
 const MAX_LABELS = 150
 // Por debajo de este zoom solo se etiquetan los nodos prioritarios y los HUB_LABELS de más grado.
@@ -199,7 +198,8 @@ function labelRequests(context: CanvasRenderingContext2D, scene: Scene): LabelRe
     requests.push({
       node,
       x: screenX,
-      y: screenY + screenRadius(scene.radii[node], view.zoom) * view.zoom + LABEL_GAP,
+      y: screenY,
+      radius: screenRadius(scene.radii[node], view.zoom) * view.zoom,
       width: labelWidth(context, text),
       height: LABEL_FONT_SIZE,
     })
