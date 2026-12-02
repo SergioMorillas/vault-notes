@@ -100,6 +100,10 @@ Disabled in untrusted workspaces.
 
 ![Global graph of a 1200-note vault](media/screenshots/06-big-vault.png)
 
+![Colour groups by prefix and folder](media/screenshots/07-groups-rules.png)
+
+![Graph settings panel](media/screenshots/08-settings-panel.png)
+
 ## Development
 
 ```sh
