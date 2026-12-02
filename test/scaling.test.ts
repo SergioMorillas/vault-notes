@@ -3,9 +3,6 @@ import { defaultSettings } from '../src/graphSettings'
 import {
   BASE_LINK_DISTANCE,
   BASE_REPULSION,
-  BIG_GRAPH_EDGE_FADE,
-  BIG_GRAPH_NODES,
-  edgeOpacity,
   layoutParams,
   linkDistanceScale,
   repulsionScale,
@@ -38,17 +35,5 @@ describe('layoutParams', () => {
     const big = layoutParams(1200, defaultSettings())
     expect(big.linkDistance).toBeGreaterThan(small.linkDistance)
     expect(big.repulsion).toBeGreaterThan(small.repulsion)
-  })
-})
-
-describe('edgeOpacity', () => {
-  it('fades edges only in big graphs', () => {
-    const settings = defaultSettings()
-    expect(edgeOpacity(BIG_GRAPH_NODES, settings)).toBe(1)
-    expect(edgeOpacity(BIG_GRAPH_NODES + 1, settings)).toBe(BIG_GRAPH_EDGE_FADE)
-  })
-
-  it('respects the user opacity', () => {
-    expect(edgeOpacity(10, { ...defaultSettings(), linkOpacity: 0.4 })).toBe(0.4)
   })
 })

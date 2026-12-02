@@ -9,8 +9,6 @@ export const BASE_GRAVITY = 0.012
 export const FULL_SCALE_NODES = 100
 // Por encima, los enlaces se alargan 0.5 por cada década de nodos: 1200 → ×1.5, 5000 → ×1.85.
 const LINK_DISTANCE_PER_DECADE = 0.5
-export const BIG_GRAPH_NODES = 300
-export const BIG_GRAPH_EDGE_FADE = 0.35
 
 export interface LayoutParams {
   repulsion: number
@@ -33,8 +31,4 @@ export function layoutParams(count: number, settings: GraphSettings): LayoutPara
     linkDistance: BASE_LINK_DISTANCE * linkDistanceScale(count) * settings.linkDistance,
     gravity: BASE_GRAVITY * settings.gravity,
   }
-}
-
-export function edgeOpacity(count: number, settings: GraphSettings): number {
-  return settings.linkOpacity * (count > BIG_GRAPH_NODES ? BIG_GRAPH_EDGE_FADE : 1)
 }

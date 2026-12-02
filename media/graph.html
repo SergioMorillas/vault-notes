@@ -15,7 +15,7 @@
     --graph-accent: var(--vscode-textLink-foreground, #3794ff);
     --graph-warning: var(--vscode-editorWarning-foreground, #cca700);
     --graph-node: var(--vscode-descriptionForeground, #888);
-    --graph-edge: var(--vscode-editorIndentGuide-background1, var(--vscode-panel-border, #8886));
+    --graph-edge: color-mix(in srgb, var(--vscode-foreground, #888) 60%, var(--vscode-editor-background, transparent));
     --graph-bg: var(--vscode-panel-background, var(--vscode-editor-background, transparent));
   }
   html, body { margin: 0; height: 100%; overflow: hidden; color: var(--graph-fg); }
