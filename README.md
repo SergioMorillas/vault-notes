@@ -29,13 +29,13 @@ Activity bar view **Vault Notes** with the folders and notes of the selected vau
 
 ### Graph
 
-Panel view **Graph**. Nodes are notes; dashed hollow nodes are links to notes that do not exist. Node size follows the number of links.
+Panel view **Graph**. Nodes are notes; dashed hollow nodes are links to notes that do not exist. Node size follows the number of links. Rendered on a canvas; layout runs in short time slices and stops when settled, so big vaults stay responsive and idle costs nothing.
 
 - Links: `[[note]]`, `[[note|alias]]`, `[[note#section]]`, `![[note]]` and Markdown links to relative `.md` paths. Names resolve case-insensitively by file name; with several matches the shortest path wins. Links inside code are ignored.
 - **Local**: the current note (the active editor, when it is inside the vault) and its neighbours to depth 1 or 2.
 - **Global**: the whole vault, with a folder filter and a name search. Over 5000 nodes nothing is drawn until a folder is chosen.
 - **Folder**: see above.
-- Click a node to open the note. Hover highlights neighbours; wheel zooms; drag the background to pan and a node to move it.
+- Click a node to open the note. Hover highlights neighbours; wheel zooms; drag the background to pan and a node to move it. **Fit** frames the whole graph. Labels never overlap: the most connected, hovered and matched notes get priority and the rest appear as you zoom in.
 - Rebuilds on save and when `.md` files change.
 
 ### Cerebro (optional)
@@ -70,6 +70,8 @@ Disabled in untrusted workspaces.
 ![Global graph with search](media/screenshots/04-graph-global.png)
 
 ![Markdown preview next to the graph](media/screenshots/05-preview-graph.png)
+
+![Global graph of a 1200-note vault](media/screenshots/06-big-vault.png)
 
 ## Development
 
