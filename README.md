@@ -38,7 +38,7 @@ Panel view **Graph**. Nodes are notes; dashed hollow nodes are links to notes th
 - Click a node to open the note. Hover highlights neighbours; wheel zooms; drag the background to pan and a node to move it. **Fit** frames the whole graph. Labels never overlap: the most connected, hovered and matched notes get priority and the rest appear as you zoom in.
 - Rebuilds on save and when `.md` files change.
 - The **⚙** button in the graph toolbar opens a settings panel: layout sliders, colour mode and the group rules. Changes apply live and are saved to your settings.
-- Big graphs open up on their own: links get longer and repulsion stronger with the node count, circles never overlap, and above 300 nodes links fade; hovering a node shows its links in full.
+- Big graphs open up on their own: links get longer and repulsion stronger with the node count, circles never overlap, and links stay visible at any size, and hovering a node highlights them.
 
 ### Colour groups
 
@@ -56,6 +56,24 @@ Set `vaultNotes.graph.colorBy` to `rules` to colour with your own rules. First m
 ```
 
 `folder` matches the start of the note's path inside the vault; `prefix` matches the start of the file name, ignoring case. `color` is `#rrggbb` or a theme colour such as `charts.blue`. The settings panel has an editor for the list: add, remove, reorder and pick colours.
+
+### Obsidian graph settings
+
+If the vault has `.obsidian/graph.json`, the graph follows it. The file is only read, never written, and changes to it apply live.
+
+| Obsidian | Becomes |
+| --- | --- |
+| `colorGroups` | colour rules, same order, first match wins; the legend shows each group's query |
+| `repelStrength` (default 10) | `repulsion` = value / 10 |
+| `linkDistance` (default 250) | `linkDistance` = value / 250 |
+| `centerStrength` (default 0.5187) | `gravity` = value / 0.5187 |
+| `nodeSizeMultiplier` | `nodeSize` |
+| `lineSizeMultiplier` | link width (0.5–3) |
+| `showOrphans` | `false` hides notes without links |
+
+Supported group queries are `path:"…"` and `file:"…"` (case-insensitive, text contained in the path or file name, as in Obsidian) and `tag:#name` (frontmatter `tags:` or inline `#tag`; `#a` also matches `#a/b`). Several terms in one query (`path:wiki tag:#idea`) must all match. Queries with `OR`, `-`, parentheses, regex or other operators are skipped, with a line in the **Vault Notes** output channel. The colour alpha, `showArrow` and the other display options are ignored.
+
+Precedence: a graph setting you set yourself in VS Code (user or workspace) wins over `graph.json`, which wins over the defaults. Groups come from the file unless `vaultNotes.graph.colorBy` is set. Turn all of this off with `vaultNotes.graph.useObsidianSettings`.
 
 ### Cerebro (optional)
 
@@ -75,13 +93,14 @@ Disabled in untrusted workspaces.
 | --- | --- | --- |
 | `vaultNotes.vaults` | `[]` | Absolute paths of the vaults. If empty, the picker offers **Add vault folder…**. |
 | `vaultNotes.projectNotesFolder` | `Proyectos` | Folder inside the vault for Project Note. |
+| `vaultNotes.graph.useObsidianSettings` | `true` | Use `.obsidian/graph.json` of the vault (groups, forces, sizes, orphans). Your own settings win. |
 | `vaultNotes.graph.colorBy` | `folder` | `folder`, `rules` or `none`. |
 | `vaultNotes.graph.groups` | `[]` | Colour rules: `{ "folder"?, "prefix"?, "color" }`, first match wins. |
 | `vaultNotes.graph.repulsion` | `1` | Repulsion multiplier (0.2–5); it also scales with the node count. |
 | `vaultNotes.graph.linkDistance` | `1` | Link length multiplier (0.3–4); it also scales with the node count. |
 | `vaultNotes.graph.gravity` | `1` | Pull towards the centre (0–4). |
 | `vaultNotes.graph.nodeSize` | `1` | Node size multiplier (0.4–3). |
-| `vaultNotes.graph.linkOpacity` | `1` | Link opacity (0.05–1); graphs over 300 nodes fade links further. |
+| `vaultNotes.graph.linkOpacity` | `1` | Link opacity (0.25–1). |
 | `vaultNotes.graph.labelZoom` | `0.8` | Zoom from which every label shows (0.1–4). |
 | `vaultNotes.cerebro.path` | `""` | Path to the `cerebro` executable. Empty hides the Cerebro view. |
 | `vaultNotes.cerebro.vault` | `""` | Vault folder of `cerebro`; passed to it as `CEREBRO_VAULT`. |

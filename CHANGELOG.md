@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4
+
+- Fix: moving a graph slider after updating the extension showed "… is not a registered configuration". The window keeps the old settings list until it is reloaded; the graph now says so and offers **Reload Window** instead of failing.
+- Graph: reads `.obsidian/graph.json` (read only, live): colour groups (`path:`, `file:`, `tag:`), forces, node and link size, orphans. Your own VS Code settings win. New setting `vaultNotes.graph.useObsidianSettings`.
+- Graph: the legend shows Obsidian groups with their query.
+- Graph: links stay visible in big graphs (no more fade above 300 nodes), are drawn in a stronger colour, and `linkOpacity` has a floor of 0.25.
+
 ## 0.1.3
 
 - Graph: colour groups. Nodes are coloured per top-level folder by default; `vaultNotes.graph.colorBy` `rules` and `vaultNotes.graph.groups` colour by folder and file-name prefix.
