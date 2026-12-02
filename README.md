@@ -123,6 +123,8 @@ Disabled in untrusted workspaces.
 
 ![Graph settings panel](media/screenshots/08-settings-panel.png)
 
+![Colour groups from .obsidian/graph.json](media/screenshots/09-obsidian-groups.png)
+
 ## Development
 
 ```sh
