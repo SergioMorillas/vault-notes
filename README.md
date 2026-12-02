@@ -37,6 +37,25 @@ Panel view **Graph**. Nodes are notes; dashed hollow nodes are links to notes th
 - **Folder**: see above.
 - Click a node to open the note. Hover highlights neighbours; wheel zooms; drag the background to pan and a node to move it. **Fit** frames the whole graph. Labels never overlap: the most connected, hovered and matched notes get priority and the rest appear as you zoom in.
 - Rebuilds on save and when `.md` files change.
+- The **⚙** button in the graph toolbar opens a settings panel: layout sliders, colour mode and the group rules. Changes apply live and are saved to your settings.
+- Big graphs open up on their own: links get longer and repulsion stronger with the node count, circles never overlap, and above 300 nodes links fade; hovering a node shows its links in full.
+
+### Colour groups
+
+Nodes are coloured by top-level folder by default, with a stable colour per folder (the theme chart colours first, then derived hues). A legend in the corner lists each group and its note count: hover an entry to highlight the group, click it to keep the rest dimmed, and collapse the legend with its header. Ghost nodes stay hollow and dashed; notes outside the chosen folder keep their colour, muted.
+
+Set `vaultNotes.graph.colorBy` to `rules` to colour with your own rules. First match wins; notes that match no rule keep their folder colour.
+
+```jsonc
+"vaultNotes.graph.colorBy": "rules",
+"vaultNotes.graph.groups": [
+  { "prefix": "MOC ", "color": "#e5c07b" },              // file name starts with "MOC "
+  { "folder": "wiki", "color": "charts.green" },         // path starts with wiki/
+  { "folder": "raw/2024", "prefix": "2024-", "color": "#7f848e" } // both must match
+]
+```
+
+`folder` matches the start of the note's path inside the vault; `prefix` matches the start of the file name, ignoring case. `color` is `#rrggbb` or a theme colour such as `charts.blue`. The settings panel has an editor for the list: add, remove, reorder and pick colours.
 
 ### Cerebro (optional)
 
@@ -56,6 +75,14 @@ Disabled in untrusted workspaces.
 | --- | --- | --- |
 | `vaultNotes.vaults` | `[]` | Absolute paths of the vaults. If empty, the picker offers **Add vault folder…**. |
 | `vaultNotes.projectNotesFolder` | `Proyectos` | Folder inside the vault for Project Note. |
+| `vaultNotes.graph.colorBy` | `folder` | `folder`, `rules` or `none`. |
+| `vaultNotes.graph.groups` | `[]` | Colour rules: `{ "folder"?, "prefix"?, "color" }`, first match wins. |
+| `vaultNotes.graph.repulsion` | `1` | Repulsion multiplier (0.2–5); it also scales with the node count. |
+| `vaultNotes.graph.linkDistance` | `1` | Link length multiplier (0.3–4); it also scales with the node count. |
+| `vaultNotes.graph.gravity` | `1` | Pull towards the centre (0–4). |
+| `vaultNotes.graph.nodeSize` | `1` | Node size multiplier (0.4–3). |
+| `vaultNotes.graph.linkOpacity` | `1` | Link opacity (0.05–1); graphs over 300 nodes fade links further. |
+| `vaultNotes.graph.labelZoom` | `0.8` | Zoom from which every label shows (0.1–4). |
 | `vaultNotes.cerebro.path` | `""` | Path to the `cerebro` executable. Empty hides the Cerebro view. |
 | `vaultNotes.cerebro.vault` | `""` | Vault folder of `cerebro`; passed to it as `CEREBRO_VAULT`. |
 

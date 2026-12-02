@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.3
+
+- Graph: colour groups. Nodes are coloured per top-level folder by default; `vaultNotes.graph.colorBy` `rules` and `vaultNotes.graph.groups` colour by folder and file-name prefix.
+- Graph: legend with group colours and note counts; hover highlights a group, click keeps the rest dimmed.
+- Graph: settings panel (⚙ in the toolbar) with layout sliders, colour mode and a group rules editor; changes apply live and are written to your settings. Editing `settings.json` updates the graph too.
+- Graph: new settings `repulsion`, `linkDistance`, `gravity`, `nodeSize`, `linkOpacity` and `labelZoom`.
+- Graph: spacing adapts to the node count, node circles no longer overlap, and in graphs over 300 nodes links fade and hovering a node shows its links in full.
+
 ## 0.1.2
 
 - Graph: canvas renderer instead of SVG; it redraws only when something changes and the animation loop stops once the layout settles (no idle CPU).
