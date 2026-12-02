@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.2
+
+- Graph: canvas renderer instead of SVG; it redraws only when something changes and the animation loop stops once the layout settles (no idle CPU).
+- Graph: Barnes–Hut repulsion and time-sliced layout, so big vaults stay responsive while they settle; a "laying out…" indicator shows meanwhile.
+- Graph: the view fits when the layout settles and on panel resize, and there is a Fit button.
+- Graph: labels no longer overlap; hubs, the hovered node and its neighbours, the centre and search matches get priority, and labels hide when zoomed far out.
+- Graph: global mode draws up to 5000 nodes (was 500).
+- Graph: hub notes with hundreds of links no longer blow the layout up.
+
 ## 0.1.1
 
 - Marketplace keywords for search (obsidian, backlinks, zettelkasten, pkm, knowledge graph).

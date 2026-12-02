@@ -2,7 +2,7 @@
   "name": "vault-notes",
   "displayName": "Vault Notes",
   "description": "Browse, link-graph and curate Markdown notes for Obsidian-style Markdown vaults, right inside VS Code.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "SergioMorillasCarmona",
   "license": "MIT",
   "icon": "media/icon.png",
