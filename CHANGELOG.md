@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5
+
+- Graph: hides what Obsidian's graph hides. Notes matching `userIgnoreFilters` (`.obsidian/app.json`, Excluded files; `/regex/` or path prefix) and the `search` filter and `hideUnresolved` of `graph.json` no longer appear in the global and local graph; legend counts follow. Both files are watched.
+- Graph: queries (colour groups and the `search` filter) now support `-` negation and `OR`. Unsupported terms are skipped one by one and logged in the Vault Notes output channel, instead of dropping the whole query.
+
 ## 0.1.4
 
 - Fix: moving a graph slider after updating the extension showed "… is not a registered configuration". The window keeps the old settings list until it is reloaded; the graph now says so and offers **Reload Window** instead of failing.

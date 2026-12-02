@@ -70,8 +70,22 @@ If the vault has `.obsidian/graph.json`, the graph follows it. The file is only 
 | `nodeSizeMultiplier` | `nodeSize` |
 | `lineSizeMultiplier` | link width (0.5–3) |
 | `showOrphans` | `false` hides notes without links |
+| `search` (Filters box) | notes that do not match are hidden |
+| `hideUnresolved` | `true` hides the nodes for notes that do not exist |
+| `userIgnoreFilters` in `.obsidian/app.json` (Excluded files) | matching notes are hidden |
 
-Supported group queries are `path:"…"` and `file:"…"` (case-insensitive, text contained in the path or file name, as in Obsidian) and `tag:#name` (frontmatter `tags:` or inline `#tag`; `#a` also matches `#a/b`). Several terms in one query (`path:wiki tag:#idea`) must all match. Queries with `OR`, `-`, parentheses, regex or other operators are skipped, with a line in the **Vault Notes** output channel. The colour alpha, `showArrow` and the other display options are ignored.
+Supported queries are `path:"…"` and `file:"…"` (case-insensitive, text contained in the path or file name, as in Obsidian) and `tag:#name` (frontmatter `tags:` or inline `#tag`; `#a` also matches `#a/b`). Values can be quoted, `-` negates a term (`-path:raw`), terms separated by spaces must all match, and `OR` separates alternatives (`path:raw OR path:fuentes`; `OR` binds looser than the space). Parentheses, regex, plain words and the other operators are skipped term by term, with a line in the **Vault Notes** output channel. The colour alpha, `showArrow` and the other display options are ignored. This applies to colour groups and to the `search` filter alike.
+
+### Hidden notes
+
+Whatever Obsidian's graph hides is hidden here too, in the global and the local graph (the Notes tree is not filtered, and the legend counts the filtered graph):
+
+- **Excluded files** (`userIgnoreFilters` in `.obsidian/app.json`). An entry between slashes (`/…/`) is a regular expression tested against the vault-relative path. Any other entry matches the start of that path, case-sensitive: `raw/` hides the folder, `index` hides `index.md` and `index-old.md` at the root. A regex that does not compile is skipped and logged.
+- **Filters → search** (`search` in `graph.json`).
+- **`hideUnresolved`**. A missing note's node also disappears when every note that linked to it is hidden.
+- **`showAttachments`** has no effect: attachments are never drawn.
+
+Both files are watched; saving them in Obsidian updates the graph. These filters follow `vaultNotes.graph.useObsidianSettings` and have no VS Code setting of their own, so there is nothing that overrides them.
 
 Precedence: a graph setting you set yourself in VS Code (user or workspace) wins over `graph.json`, which wins over the defaults. Groups come from the file unless `vaultNotes.graph.colorBy` is set. Turn all of this off with `vaultNotes.graph.useObsidianSettings`.
 
@@ -93,7 +107,7 @@ Disabled in untrusted workspaces.
 | --- | --- | --- |
 | `vaultNotes.vaults` | `[]` | Absolute paths of the vaults. If empty, the picker offers **Add vault folder…**. |
 | `vaultNotes.projectNotesFolder` | `Proyectos` | Folder inside the vault for Project Note. |
-| `vaultNotes.graph.useObsidianSettings` | `true` | Use `.obsidian/graph.json` of the vault (groups, forces, sizes, orphans). Your own settings win. |
+| `vaultNotes.graph.useObsidianSettings` | `true` | Use `.obsidian/graph.json` and `app.json` of the vault (groups, forces, sizes, orphans, hidden notes). Your own settings win where there is an equivalent. |
 | `vaultNotes.graph.colorBy` | `folder` | `folder`, `rules` or `none`. |
 | `vaultNotes.graph.groups` | `[]` | Colour rules: `{ "folder"?, "prefix"?, "color" }`, first match wins. |
 | `vaultNotes.graph.repulsion` | `1` | Repulsion multiplier (0.2–5); it also scales with the node count. |
