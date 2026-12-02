@@ -2,7 +2,17 @@
 // El layout corre en rodajas de tiempo y el bucle de animación se detiene al asentarse.
 
 import type { PageMessage, PageNode } from '../graph'
+import {
+  NUMERIC_KEYS,
+  defaultSettings,
+  isNumericSetting,
+  themeVariable,
+  type GraphSettings,
+  type SettingKey,
+} from '../graphSettings'
+import { NO_GROUP, assignGroups, type Grouping } from './groups'
 import { HitGrid } from './hitGrid'
+import { Legend } from './legend'
 import {
   REHEAT_ALPHA,
   buildAdjacency,
@@ -11,11 +21,15 @@ import {
   reheat,
   runSlice,
   seedPositions,
+  setCollisionRadii,
+  setLayoutParams,
   type Adjacency,
   type Position,
   type Simulation,
 } from './layout'
 import { drawScene, forgetLabelWidths, screenRadius, type Scene, type Theme, type View } from './render'
+import { edgeOpacity, layoutParams } from './scaling'
+import { SettingsPanel } from './settingsPanel'
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void }
 
@@ -37,7 +51,11 @@ const MAX_STEPS_PER_FRAME = 10
 const FULL_HEAT_ALPHA = 1
 const HIT_SLOP = 3
 const MAX_HIT_SLOP = 10
-const GRID_CELL_SIZE = 2 * (MAX_RADIUS + MAX_HIT_SLOP)
+const COLLISION_PADDING = 1.5
+const SETTING_SAVE_DELAY_MS = 250
+// Tras un cambio propio se ignora el eco de la configuración: llegaría con un valor ya viejo.
+const ECHO_IGNORE_MS = 800
+const FALLBACK_NODE_COLOR = ''
 const TOOLTIP_OFFSET = 14
 
 function element<T extends HTMLElement>(id: string): T {
@@ -60,7 +78,14 @@ const searchInput = element<HTMLInputElement>('search')
 const sourceLabel = element<HTMLSpanElement>('source')
 const info = element<HTMLSpanElement>('info')
 const empty = element<HTMLDivElement>('empty')
+const gearButton = element<HTMLButtonElement>('gear')
 
+let settings: GraphSettings = defaultSettings()
+let grouping: Grouping = { groupOf: new Int32Array(0), groups: [] }
+let nodeColors: string[] = []
+let legendHover = NO_GROUP
+let pinnedGroup = NO_GROUP
+const colorCache = new Map<string, string>()
 let nodes: PageNode[] = []
 let simulation: Simulation = createSimulation([], [])
 let adjacency: Adjacency = buildAdjacency(0, [])
@@ -93,6 +118,20 @@ type Drag =
   | { kind: 'node'; node: number; startX: number; startY: number; moved: boolean }
 let drag: Drag | null = null
 const hitGrid = new HitGrid()
+const legend = new Legend(element<HTMLDivElement>('legend'), {
+  onHover: (group) => {
+    legendHover = group
+    updateLit()
+    requestDraw()
+  },
+  onToggle: (group) => {
+    pinnedGroup = pinnedGroup === group ? NO_GROUP : group
+    updateLegend()
+    updateLit()
+    requestDraw()
+  },
+})
+const settingsPanel = new SettingsPanel(element<HTMLDivElement>('settingsPanel'), settings, saveSetting)
 
 function send(op: string, fields: object = {}): void {
   vscode.postMessage({ op, ...fields })
@@ -112,7 +151,103 @@ function readTheme(): Theme {
 }
 
 function nodeRadius(node: PageNode): number {
-  return Math.min(MAX_RADIUS, MIN_RADIUS + RADIUS_PER_SQRT_DEGREE * Math.sqrt(node.degree))
+  const base = Math.min(MAX_RADIUS, MIN_RADIUS + RADIUS_PER_SQRT_DEGREE * Math.sqrt(node.degree))
+  return base * settings.nodeSize
+}
+
+function hitGridCellSize(): number {
+  return 2 * (MAX_RADIUS * settings.nodeSize + MAX_HIT_SLOP)
+}
+
+function updateRadii(): void {
+  radii = nodes.map(nodeRadius)
+  setCollisionRadii(simulation, radii.map((radius) => radius + COLLISION_PADDING))
+  hitGridStale = true
+}
+
+// ---- colores y leyenda ----
+
+function resolveColor(spec: string): string {
+  const cached = colorCache.get(spec)
+  if (cached !== undefined) return cached
+  const isToken = !spec.startsWith('#') && !spec.startsWith('hsl')
+  const value = isToken ? getComputedStyle(document.documentElement).getPropertyValue(themeVariable(spec)).trim() : spec
+  const color = value === '' ? FALLBACK_NODE_COLOR : value
+  colorCache.set(spec, color)
+  return color
+}
+
+function regroup(): void {
+  grouping = assignGroups(nodes, settings.colorBy, settings.groups)
+  if (pinnedGroup >= grouping.groups.length) pinnedGroup = NO_GROUP
+  recolor()
+}
+
+function recolor(): void {
+  const groupColors = grouping.groups.map((group) => resolveColor(group.color))
+  nodeColors = Array.from(grouping.groupOf, (group) => (group === NO_GROUP ? FALLBACK_NODE_COLOR : groupColors[group]))
+  updateLegend()
+  updateLit()
+  requestDraw()
+}
+
+function updateLegend(): void {
+  const entries = grouping.groups
+    .map((group, index) => ({ group: index, name: group.name, color: resolveColor(group.color), count: group.count }))
+    .filter((entry) => entry.count > 0)
+  legend.update(entries, pinnedGroup)
+}
+
+function activeGroup(): number {
+  return legendHover !== NO_GROUP ? legendHover : pinnedGroup
+}
+
+// ---- ajustes ----
+
+const pendingSaves = new Map<SettingKey, number>()
+let ignoreEchoUntil = 0
+
+function saveSetting(key: SettingKey, value: unknown): void {
+  settings = { ...settings, [key]: value }
+  ignoreEchoUntil = Date.now() + ECHO_IGNORE_MS
+  applySettings(key)
+  window.clearTimeout(pendingSaves.get(key))
+  const timer = window.setTimeout(() => {
+    pendingSaves.delete(key)
+    ignoreEchoUntil = Date.now() + ECHO_IGNORE_MS
+    send('setting', { key, value })
+  }, SETTING_SAVE_DELAY_MS)
+  pendingSaves.set(key, timer)
+}
+
+function receiveSettings(incoming: GraphSettings): void {
+  if (pendingSaves.size > 0 || Date.now() < ignoreEchoUntil) return
+  const changed = changedKeys(settings, incoming)
+  settings = incoming
+  settingsPanel.show(settings)
+  for (const key of changed) applySettings(key)
+}
+
+function changedKeys(before: GraphSettings, after: GraphSettings): SettingKey[] {
+  const keys: SettingKey[] = ['colorBy', 'groups', ...NUMERIC_KEYS]
+  return keys.filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+}
+
+function applySettings(key: SettingKey): void {
+  if (key === 'colorBy' || key === 'groups') {
+    regroup()
+    return
+  }
+  if (!isNumericSetting(key)) return
+  if (key === 'linkOpacity' || key === 'labelZoom') {
+    requestDraw()
+    return
+  }
+  if (key === 'nodeSize') updateRadii()
+  setLayoutParams(simulation, layoutParams(nodes.length, settings))
+  reheat(simulation, REHEAT_ALPHA)
+  setLayoutActive(true)
+  requestDraw()
 }
 
 // ---- datos ----
@@ -120,14 +255,15 @@ function nodeRadius(node: PageNode): number {
 function loadGraph(message: PageInfo): void {
   const previous = previousPositions(message.nodes)
   nodes = message.nodes
-  radii = nodes.map(nodeRadius)
   lowerLabels = nodes.map((node) => node.label.toLowerCase())
   adjacency = buildAdjacency(nodes.length, message.edges)
   byDegree = Array.from({ length: nodes.length }, (_, node) => node).sort((a, b) => nodes[b].degree - nodes[a].degree)
   center = message.center ?? -1
   const positions = seedPositions(nodes.length, adjacency, previous)
-  simulation = createSimulation(positions, message.edges)
+  simulation = createSimulation(positions, message.edges, layoutParams(nodes.length, settings))
   simulation.alpha = startingAlpha(previous)
+  updateRadii()
+  regroup()
   hovered = -1
   showControls(message)
   showInfo(message)
@@ -213,6 +349,9 @@ function updateLit(): void {
     }
   } else if (matches !== null) {
     lit = matches
+  } else if (activeGroup() !== NO_GROUP) {
+    const group = activeGroup()
+    lit = Uint8Array.from(grouping.groupOf, (member) => (member === group ? 1 : 0))
   }
 }
 
@@ -267,6 +406,9 @@ function scene(): Scene {
     hovered,
     lit,
     matches,
+    colors: nodeColors,
+    edgeOpacity: edgeOpacity(nodes.length, settings),
+    labelZoom: settings.labelZoom,
     view,
     width,
     height,
@@ -340,7 +482,7 @@ function pointerPosition(event: PointerEvent | WheelEvent): { x: number; y: numb
 
 function nodeAt(screenX: number, screenY: number): number {
   if (hitGridStale) {
-    hitGrid.rebuild(simulation.x, simulation.y, simulation.count, GRID_CELL_SIZE)
+    hitGrid.rebuild(simulation.x, simulation.y, simulation.count, hitGridCellSize())
     hitGridStale = false
   }
   const worldX = (screenX - view.x) / view.zoom
@@ -454,6 +596,10 @@ folderSelect.addEventListener('change', () => send('folder', { value: folderSele
 pickFolderButton.addEventListener('click', () => send('pickFolder'))
 currentButton.addEventListener('click', () => send('current'))
 refreshButton.addEventListener('click', () => send('refresh'))
+gearButton.addEventListener('click', () => {
+  settingsPanel.toggle()
+  gearButton.setAttribute('aria-pressed', String(settingsPanel.isOpen()))
+})
 fitButton.addEventListener('click', () => {
   autoFit = true
   fitView()
@@ -464,10 +610,10 @@ searchInput.addEventListener('input', () => {
   requestDraw()
 })
 
-window.addEventListener('message', (event: MessageEvent<PageInfo>) => {
-  const message = event.data
-  if (message?.op !== 'graph') return
-  loadGraph(message)
+window.addEventListener('message', (event: MessageEvent) => {
+  const message = event.data as PageInfo | { op: 'settings'; settings: GraphSettings }
+  if (message?.op === 'settings') receiveSettings(message.settings)
+  else if (message?.op === 'graph') loadGraph(message)
 })
 
 new ResizeObserver(resizeCanvas).observe(stage)
@@ -475,7 +621,8 @@ new ResizeObserver(resizeCanvas).observe(stage)
 const themeObserver = new MutationObserver(() => {
   theme = readTheme()
   forgetLabelWidths()
-  requestDraw()
+  colorCache.clear()
+  recolor()
 })
 themeObserver.observe(document.documentElement, { attributes: true })
 themeObserver.observe(document.body, { attributes: true })

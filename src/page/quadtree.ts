@@ -77,6 +77,29 @@ export class QuadTree {
     this.forceY = forceY
   }
 
+  // Candidatos a estar dentro de la ventana cuadrada de lado 2·reach centrada en `body`: todos los
+  // que caen dentro y algunos de las celdas que la rozan. Quien llama comprueba la distancia real.
+  forEachNear(body: number, reach: number, visit: (other: number) => void): void {
+    const px = this.x[body]
+    const py = this.y[body]
+    let top = 0
+    this.stack[top++] = 0
+    while (top > 0) {
+      const node = this.stack[--top]
+      const farthest = this.half[node] + reach
+      if (Math.abs(this.centerX[node] - px) > farthest || Math.abs(this.centerY[node] - py) > farthest) continue
+      const resident = this.body[node]
+      if (resident !== NO_BODY) {
+        if (resident !== body) visit(resident)
+        continue
+      }
+      for (let quadrant = 0; quadrant < 4; quadrant++) {
+        const child = this.children[node * 4 + quadrant]
+        if (child !== NO_CHILD) this.stack[top++] = child
+      }
+    }
+  }
+
   private boundingBox(count: number): { centerX: number; centerY: number; half: number } {
     let minX = Infinity
     let maxX = -Infinity

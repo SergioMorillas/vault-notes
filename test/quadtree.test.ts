@@ -73,4 +73,22 @@ describe('QuadTree', () => {
       expect(Number.isFinite(tree.forceY)).toBe(true)
     }
   })
+
+  it('forEachNear visits every body inside the window and prunes far ones', () => {
+    const { x, y } = randomBodies(300, 400)
+    const tree = new QuadTree(x, y)
+    tree.build(300)
+    const reach = 40
+    for (const body of [0, 7, 150, 299]) {
+      const found: number[] = []
+      tree.forEachNear(body, reach, (other) => found.push(other))
+      const expected: number[] = []
+      for (let other = 0; other < 300; other++) {
+        const inside = Math.abs(x[other] - x[body]) <= reach && Math.abs(y[other] - y[body]) <= reach
+        if (other !== body && inside) expected.push(other)
+      }
+      expect(found).toEqual(expect.arrayContaining(expected))
+      expect(found.length).toBeLessThan(150)
+    }
+  })
 })

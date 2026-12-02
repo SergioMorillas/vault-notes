@@ -6,6 +6,8 @@ import {
   isSettled,
   runSlice,
   seedPositions,
+  setCollisionRadii,
+  setLayoutParams,
   type Position,
 } from '../src/page/layout'
 
@@ -92,5 +94,61 @@ describe('simulation', () => {
     simulation.pinned[0] = 1
     runSlice(simulation, 1000, 20)
     expect({ x: simulation.x[0], y: simulation.y[0] }).toEqual(before)
+  })
+})
+
+describe('collision', () => {
+  const NODE_RADIUS = 8
+
+  function settleCluster(count: number, collide: boolean) {
+    const edges: Edges = Array.from({ length: count - 1 }, (_, leaf) => [0, leaf + 1])
+    const adjacency = buildAdjacency(count, edges)
+    const crowded = { repulsion: 50, linkDistance: 60, gravity: 0.012 }
+    const simulation = createSimulation(seedPositions(count, adjacency, new Array(count).fill(undefined)), edges, crowded)
+    if (collide) setCollisionRadii(simulation, new Array(count).fill(NODE_RADIUS))
+    while (!isSettled(simulation)) runSlice(simulation, 1000, 50)
+    return simulation
+  }
+
+  function worstOverlap(simulation: ReturnType<typeof settleCluster>): number {
+    let worst = 0
+    for (let a = 0; a < simulation.count; a++) {
+      for (let b = a + 1; b < simulation.count; b++) {
+        const gap = 2 * NODE_RADIUS - Math.hypot(simulation.x[a] - simulation.x[b], simulation.y[a] - simulation.y[b])
+        worst = Math.max(worst, gap)
+      }
+    }
+    return worst
+  }
+
+  it('keeps circles from overlapping in a dense star', () => {
+    const simulation = settleCluster(40, true)
+    expect(worstOverlap(simulation)).toBeLessThan(NODE_RADIUS * 0.25)
+  })
+
+  it('does nothing without radii', () => {
+    const without = settleCluster(40, false)
+    const withCollision = settleCluster(40, true)
+    expect(worstOverlap(without)).toBeGreaterThan(worstOverlap(withCollision))
+  })
+
+  it('stays finite when two nodes start on the same spot', () => {
+    const simulation = createSimulation([{ x: 5, y: 5 }, { x: 5, y: 5 }], [])
+    setCollisionRadii(simulation, [NODE_RADIUS, NODE_RADIUS])
+    runSlice(simulation, 1000, 20)
+    expect(Number.isFinite(simulation.x[0]) && Number.isFinite(simulation.x[1])).toBe(true)
+    expect(Math.hypot(simulation.x[0] - simulation.x[1], simulation.y[0] - simulation.y[1])).toBeGreaterThan(0)
+  })
+})
+
+describe('setLayoutParams', () => {
+  it('a longer link distance leaves connected nodes further apart', () => {
+    const apart = (linkDistance: number) => {
+      const simulation = createSimulation([{ x: 0, y: 0 }, { x: 10, y: 0 }], [[0, 1]])
+      setLayoutParams(simulation, { repulsion: 0, linkDistance, gravity: 0 })
+      while (!isSettled(simulation)) runSlice(simulation, 1000, 50)
+      return Math.hypot(simulation.x[0] - simulation.x[1], simulation.y[0] - simulation.y[1])
+    }
+    expect(apart(120)).toBeGreaterThan(apart(30) * 2)
   })
 })

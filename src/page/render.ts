@@ -12,9 +12,9 @@ const GHOST_DASH = [3, 2]
 const LABEL_FONT_SIZE = 11
 const LABEL_HALO_WIDTH = 3
 const MAX_LABELS = 150
-// Por debajo de este zoom solo se etiquetan los nodos prioritarios y los HUB_LABELS de más grado.
-const LABEL_MIN_ZOOM = 0.8
+// Por debajo del zoom `labelZoom` solo se etiquetan los nodos prioritarios y los HUB_LABELS de más grado.
 const HUB_LABELS = 12
+const HIGHLIGHT_EDGE_ALPHA = 0.8
 
 export interface Theme {
   foreground: string
@@ -50,6 +50,10 @@ export interface Scene {
   lit: Uint8Array | null
   // Coincidencias de la búsqueda; null sin búsqueda.
   matches: Uint8Array | null
+  // Color CSS de cada nodo; '' = el color por defecto del tema.
+  colors: string[]
+  edgeOpacity: number
+  labelZoom: number
   view: View
   width: number
   height: number
@@ -92,23 +96,31 @@ function isVisible(scene: Scene, x: number, y: number): boolean {
   )
 }
 
-function isEdgeDimmed(scene: Scene, from: number, to: number): boolean {
-  if (scene.hovered >= 0) return from !== scene.hovered && to !== scene.hovered
-  if (scene.matches !== null) return !(scene.matches[from] || scene.matches[to])
+// Con hover se resaltan las aristas del nodo; con búsqueda, las que tocan una coincidencia;
+// con un grupo enfocado, las que quedan dentro de él.
+function isEdgeHighlighted(scene: Scene, from: number, to: number): boolean {
+  if (scene.hovered >= 0) return from === scene.hovered || to === scene.hovered
+  if (scene.matches !== null) return scene.matches[from] === 1 || scene.matches[to] === 1
+  if (scene.lit !== null) return scene.lit[from] === 1 && scene.lit[to] === 1
   return false
 }
 
 function drawEdges(context: CanvasRenderingContext2D, scene: Scene): void {
-  const { sim } = scene
+  const { sim, theme } = scene
+  const filtering = scene.lit !== null
+  const passes = [
+    { highlighted: false, alpha: filtering ? scene.edgeOpacity * DIM_ALPHA : scene.edgeOpacity, color: theme.edge },
+    { highlighted: true, alpha: HIGHLIGHT_EDGE_ALPHA, color: theme.foreground },
+  ]
   context.lineWidth = 1 / scene.view.zoom
-  context.strokeStyle = scene.theme.edge
-  for (const dimmed of [false, true]) {
-    context.globalAlpha = dimmed ? DIM_ALPHA : 1
+  for (const pass of passes) {
+    context.globalAlpha = pass.alpha
+    context.strokeStyle = pass.color
     context.beginPath()
     for (let edge = 0; edge < sim.edgeFrom.length; edge++) {
       const from = sim.edgeFrom[edge]
       const to = sim.edgeTo[edge]
-      if (isEdgeDimmed(scene, from, to) !== dimmed) continue
+      if (isEdgeHighlighted(scene, from, to) !== pass.highlighted) continue
       if (!isVisible(scene, sim.x[from], sim.y[from]) && !isVisible(scene, sim.x[to], sim.y[to])) continue
       context.moveTo(sim.x[from], sim.y[from])
       context.lineTo(sim.x[to], sim.y[to])
@@ -140,7 +152,7 @@ function drawNodes(context: CanvasRenderingContext2D, scene: Scene): void {
       context.stroke()
       context.setLineDash([])
     } else {
-      const fill = isCenter ? theme.accent : theme.node
+      const fill = isCenter ? theme.accent : scene.colors[index] || theme.node
       const stroke = isCenter ? theme.accent : theme.foreground
       context.globalAlpha = baseAlpha * (node.outside ? OUTSIDE_FILL_ALPHA : 1)
       context.fillStyle = fill
@@ -182,7 +194,7 @@ function labelPriority(scene: Scene): number[] {
       if (scene.matches[node]) add(node)
     }
   }
-  const rest = scene.view.zoom >= LABEL_MIN_ZOOM ? scene.byDegree : scene.byDegree.slice(0, HUB_LABELS)
+  const rest = scene.view.zoom >= scene.labelZoom ? scene.byDegree : scene.byDegree.slice(0, HUB_LABELS)
   rest.forEach(add)
   return order
 }

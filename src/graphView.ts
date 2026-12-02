@@ -1,6 +1,7 @@
 import * as path from 'path'
 import * as vscode from 'vscode'
-import { configuredVaults } from './config'
+import { affectsGraphSettings, configuredVaults, graphSettings, writeGraphSetting } from './config'
+import { validateUpdate, type SettingKey } from './graphSettings'
 import { resolveFolderContext, isInside } from './folderContext'
 import {
   MAX_LOCAL_DEPTH,
@@ -34,6 +35,7 @@ type PageToExtension =
   | { op: 'depth'; value: number }
   | { op: 'folder'; value: string }
   | { op: 'open'; key: string }
+  | { op: 'setting'; key: unknown; value: unknown }
 
 export class GraphView implements vscode.WebviewViewProvider {
   static readonly viewType = 'vaultNotes.graph'
@@ -61,6 +63,9 @@ export class GraphView implements vscode.WebviewViewProvider {
       vscode.window.registerWebviewViewProvider(GraphView.viewType, this),
       vscode.window.onDidChangeActiveTextEditor((editor) => this.followEditor(editor)),
       vscode.workspace.onDidSaveTextDocument((document) => this.onSaved(document)),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (affectsGraphSettings(event)) void this.postSettings()
+      }),
       { dispose: () => this.disposeWatcher() },
     )
     this.followEditor(vscode.window.activeTextEditor, false)
@@ -106,7 +111,10 @@ export class GraphView implements vscode.WebviewViewProvider {
   private async onMessage(message: PageToExtension): Promise<void> {
     switch (message.op) {
       case 'ready':
+        await this.postSettings()
         return this.post()
+      case 'setting':
+        return this.changeSetting(message.key, message.value)
       case 'refresh':
         return this.refresh()
       case 'mode':
@@ -123,6 +131,21 @@ export class GraphView implements vscode.WebviewViewProvider {
         return this.graphFromFolder()
       case 'open':
         return this.openNode(message.key)
+    }
+  }
+
+  private async postSettings(): Promise<void> {
+    await this.view?.webview.postMessage({ op: 'settings', settings: graphSettings() })
+  }
+
+  private async changeSetting(key: unknown, value: unknown): Promise<void> {
+    const checked = validateUpdate(key, value)
+    if (!checked.ok) return this.postSettings()
+    try {
+      await writeGraphSetting(key as SettingKey, checked.value)
+    } catch (error) {
+      void vscode.window.showErrorMessage(`Vault Notes: could not save the setting (${String(error)})`)
+      await this.postSettings()
     }
   }
 

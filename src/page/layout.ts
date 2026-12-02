@@ -1,23 +1,27 @@
-// Simulación de fuerzas del grafo: repulsión Barnes–Hut, muelles en las aristas y gravedad al centro.
+// Simulación de fuerzas del grafo: repulsión Barnes–Hut, muelles en las aristas, gravedad al centro
+// y colisión entre círculos.
 
+import { defaultSettings } from '../graphSettings'
 import { GOLDEN_ANGLE, QuadTree } from './quadtree'
+import { BASE_LINK_DISTANCE, layoutParams, type LayoutParams } from './scaling'
 
-export const REPULSION = 900
-export const LINK_DISTANCE = 60
 export const MIN_ALPHA = 0.03
-// Hasta este número de nodos la repulsión es la base; por encima crece con el grafo para que no se apelmace.
-const FULL_REPULSION_NODES = 100
 const SPRING = 0.05
 // Aristas entre nodos de más grado que esto se ablandan: con cientos de enlaces por nota los muelles sumados aplastarían el grafo.
 const SPRING_FULL_DEGREE = 3
-const GRAVITY = 0.012
+const COLLISION_STRENGTH = 0.5
+// La colisión es la fuerza más cara y solo importa con el layout ya formado: entra al bajar de
+// COLLISION_FROM_ALPHA y cada COLLISION_EVERY pasos. Al enfriarse del todo, RELAX_PASSES pasadas
+// extra solo de colisión rematan los solapes que los muelles hayan vuelto a cerrar.
+const COLLISION_FROM_ALPHA = 0.3
+const COLLISION_EVERY = 2
+const RELAX_PASSES = 5
 const DAMPING = 0.6
 const COOLING = 0.985
 const THETA = 0.9
-// Tope de desplazamiento por paso: un nodo con cientos de enlaces haría diverger el integrador explícito.
-const MAX_STEP_DISTANCE = LINK_DISTANCE
-const SEED_SPACING = LINK_DISTANCE * 0.6
-const SEED_JITTER = LINK_DISTANCE * 0.5
+// La siembra no depende de los ajustes: el layout la ensancha después.
+const SEED_SPACING = BASE_LINK_DISTANCE * 0.6
+const SEED_JITTER = BASE_LINK_DISTANCE * 0.5
 export const REHEAT_ALPHA = 0.3
 
 export interface Adjacency {
@@ -38,6 +42,13 @@ export interface Simulation {
   edgeSpring: Float64Array
   alpha: number
   repulsion: number
+  linkDistance: number
+  gravity: number
+  // Radio de colisión de cada nodo en coordenadas del mundo; 0 = sin colisión.
+  radius: Float64Array
+  maxRadius: number
+  steps: number
+  relaxPasses: number
   tree: QuadTree
 }
 
@@ -74,7 +85,11 @@ function springStrengths(count: number, edges: Array<[number, number]>): Float64
   })
 }
 
-export function createSimulation(positions: Position[], edges: Array<[number, number]>): Simulation {
+export function createSimulation(
+  positions: Position[],
+  edges: Array<[number, number]>,
+  params: LayoutParams = layoutParams(positions.length, defaultSettings()),
+): Simulation {
   const count = positions.length
   const x = new Float64Array(count)
   const y = new Float64Array(count)
@@ -93,9 +108,26 @@ export function createSimulation(positions: Position[], edges: Array<[number, nu
     edgeTo: Int32Array.from(edges, (edge) => edge[1]),
     edgeSpring: springStrengths(count, edges),
     alpha: 1,
-    repulsion: REPULSION * Math.max(1, count / FULL_REPULSION_NODES),
+    repulsion: params.repulsion,
+    linkDistance: params.linkDistance,
+    gravity: params.gravity,
+    radius: new Float64Array(count),
+    maxRadius: 0,
+    steps: 0,
+    relaxPasses: 0,
     tree: new QuadTree(x, y),
   }
+}
+
+export function setLayoutParams(sim: Simulation, params: LayoutParams): void {
+  sim.repulsion = params.repulsion
+  sim.linkDistance = params.linkDistance
+  sim.gravity = params.gravity
+}
+
+export function setCollisionRadii(sim: Simulation, radii: ArrayLike<number>): void {
+  sim.radius.set(radii)
+  sim.maxRadius = sim.radius.reduce((largest, radius) => Math.max(largest, radius), 0)
 }
 
 // Los nodos conocidos conservan su posición; el resto se siembra en espiral de girasol
@@ -170,7 +202,7 @@ function applySprings(sim: Simulation): void {
     const dx = sim.x[to] - sim.x[from]
     const dy = sim.y[to] - sim.y[from]
     const distance = Math.sqrt(dx * dx + dy * dy) || 1
-    const pull = (distance - LINK_DISTANCE) * sim.edgeSpring[edge] * sim.alpha
+    const pull = (distance - sim.linkDistance) * sim.edgeSpring[edge] * sim.alpha
     sim.vx[from] += (dx / distance) * pull
     sim.vy[from] += (dy / distance) * pull
     sim.vx[to] -= (dx / distance) * pull
@@ -180,19 +212,57 @@ function applySprings(sim: Simulation): void {
 
 function applyGravity(sim: Simulation): void {
   for (let node = 0; node < sim.count; node++) {
-    sim.vx[node] -= sim.x[node] * GRAVITY * sim.alpha
-    sim.vy[node] -= sim.y[node] * GRAVITY * sim.alpha
+    sim.vx[node] -= sim.x[node] * sim.gravity * sim.alpha
+    sim.vy[node] -= sim.y[node] * sim.gravity * sim.alpha
+  }
+}
+
+function pushApart(sim: Simulation, node: number, other: number): void {
+  const minDistance = sim.radius[node] + sim.radius[other]
+  let dx = sim.x[node] - sim.x[other]
+  let dy = sim.y[node] - sim.y[other]
+  let distance = Math.hypot(dx, dy)
+  if (distance >= minDistance) return
+  if (distance < 1e-6) {
+    dx = Math.cos(node * GOLDEN_ANGLE)
+    dy = Math.sin(node * GOLDEN_ANGLE)
+    distance = 1
+  }
+  // Mueve posiciones y no velocidades: el amortiguado se comería la corrección y los solapes quedarían.
+  const push = ((minDistance - distance) / distance) * COLLISION_STRENGTH
+  if (!sim.pinned[node]) {
+    sim.x[node] += dx * push
+    sim.y[node] += dy * push
+  }
+  if (!sim.pinned[other]) {
+    sim.x[other] -= dx * push
+    sim.y[other] -= dy * push
+  }
+}
+
+// Cada par lo resuelve su nodo de mayor radio (a igualdad, el de mayor índice): dos radios
+// solapan a menos de 2·radio del mayor, así la ventana de búsqueda no depende del radio máximo del grafo.
+function resolveCollisions(sim: Simulation): void {
+  let current = 0
+  const visit = (other: number) => {
+    const larger = sim.radius[current] - sim.radius[other] || current - other
+    if (larger > 0) pushApart(sim, current, other)
+  }
+  for (current = 0; current < sim.count; current++) {
+    sim.tree.forEachNear(current, 2 * sim.radius[current], visit)
   }
 }
 
 function moveNodes(sim: Simulation): void {
+  // Tope de desplazamiento por paso: un nodo con cientos de enlaces haría diverger el integrador explícito.
+  const maxStep = sim.linkDistance
   for (let node = 0; node < sim.count; node++) {
     sim.vx[node] *= DAMPING
     sim.vy[node] *= DAMPING
     const speed = Math.hypot(sim.vx[node], sim.vy[node])
-    if (speed > MAX_STEP_DISTANCE) {
-      sim.vx[node] *= MAX_STEP_DISTANCE / speed
-      sim.vy[node] *= MAX_STEP_DISTANCE / speed
+    if (speed > maxStep) {
+      sim.vx[node] *= maxStep / speed
+      sim.vy[node] *= maxStep / speed
     }
     if (sim.pinned[node]) continue
     sim.x[node] += sim.vx[node]
@@ -200,20 +270,41 @@ function moveNodes(sim: Simulation): void {
   }
 }
 
+function shouldCollide(sim: Simulation): boolean {
+  return sim.maxRadius > 0 && sim.alpha <= COLLISION_FROM_ALPHA && sim.steps % COLLISION_EVERY === 0
+}
+
+function relaxOverlaps(sim: Simulation): void {
+  sim.tree.build(sim.count)
+  resolveCollisions(sim)
+  sim.relaxPasses++
+}
+
 export function step(sim: Simulation): void {
+  if (isCooled(sim) && sim.maxRadius > 0 && sim.relaxPasses < RELAX_PASSES) {
+    relaxOverlaps(sim)
+    return
+  }
   applyRepulsion(sim)
+  if (shouldCollide(sim)) resolveCollisions(sim)
   applySprings(sim)
   applyGravity(sim)
   moveNodes(sim)
   sim.alpha *= COOLING
+  sim.steps++
+}
+
+function isCooled(sim: Simulation): boolean {
+  return sim.alpha <= MIN_ALPHA
 }
 
 export function isSettled(sim: Simulation): boolean {
-  return sim.alpha <= MIN_ALPHA
+  return isCooled(sim) && (sim.maxRadius === 0 || sim.relaxPasses >= RELAX_PASSES)
 }
 
 export function reheat(sim: Simulation, alpha: number): void {
   sim.alpha = Math.max(sim.alpha, alpha)
+  sim.relaxPasses = 0
 }
 
 // Pasos hasta agotar el presupuesto de tiempo, con al menos uno y a lo sumo `maxSteps`.

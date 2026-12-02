@@ -1,4 +1,5 @@
 import * as vscode from 'vscode'
+import { NUMERIC_KEYS, sanitizeSettings, type GraphSettings, type SettingKey } from './graphSettings'
 
 const SECTION = 'vaultNotes'
 
@@ -37,6 +38,29 @@ export function cerebroEnabled(): boolean {
   return vscode.workspace.isTrusted && cerebroPath() !== ''
 }
 
+const GRAPH_SECTION = `${SECTION}.graph`
+const VAULT_SECTIONS = [`${SECTION}.vaults`, `${SECTION}.projectNotesFolder`, `${SECTION}.cerebro`]
+
+// Los ajustes del grafo no deben reconstruir el árbol ni releer el vault.
 export function affectsVaultNotes(event: vscode.ConfigurationChangeEvent): boolean {
-  return event.affectsConfiguration(SECTION)
+  return VAULT_SECTIONS.some((section) => event.affectsConfiguration(section))
+}
+
+export function affectsGraphSettings(event: vscode.ConfigurationChangeEvent): boolean {
+  return event.affectsConfiguration(GRAPH_SECTION)
+}
+
+export function graphSettings(): GraphSettings {
+  const graph = vscode.workspace.getConfiguration(GRAPH_SECTION)
+  const raw: Partial<Record<SettingKey, unknown>> = { colorBy: graph.get('colorBy'), groups: graph.get('groups') }
+  for (const key of NUMERIC_KEYS) raw[key] = graph.get(key)
+  return sanitizeSettings(raw)
+}
+
+// Global salvo que el ajuste ya tenga valor en el workspace: ahí se quedaría tapado.
+export async function writeGraphSetting(key: SettingKey, value: unknown): Promise<void> {
+  const graph = vscode.workspace.getConfiguration(GRAPH_SECTION)
+  const inWorkspace = graph.inspect(key)?.workspaceValue !== undefined
+  const target = inWorkspace ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global
+  await graph.update(key, value, target)
 }

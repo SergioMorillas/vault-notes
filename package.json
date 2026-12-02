@@ -2,7 +2,7 @@
   "name": "vault-notes",
   "displayName": "Vault Notes",
   "description": "Browse, link-graph and curate Markdown notes for Obsidian-style Markdown vaults, right inside VS Code.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "SergioMorillasCarmona",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -266,6 +266,90 @@
           "default": "",
           "scope": "machine",
           "markdownDescription": "Vault folder used by `cerebro`. Passed to it as `CEREBRO_VAULT`; notes it reports open from here."
+        },
+        "vaultNotes.graph.colorBy": {
+          "type": "string",
+          "enum": [
+            "folder",
+            "rules",
+            "none"
+          ],
+          "default": "folder",
+          "enumDescriptions": [
+            "One colour per top-level folder, assigned automatically.",
+            "Colours from `vaultNotes.graph.groups`; notes that match no rule use the folder colours.",
+            "All notes share one colour."
+          ],
+          "markdownDescription": "How graph nodes are coloured."
+        },
+        "vaultNotes.graph.groups": {
+          "type": "array",
+          "default": [],
+          "maxItems": 50,
+          "markdownDescription": "Colour rules, first match wins. Used when `#vaultNotes.graph.colorBy#` is `rules`. `folder` matches the start of the note's path inside the vault (`wiki`, `raw/2024`); `prefix` matches the start of the file name, ignoring case (`MOC `, `2026-`). With both, both must match. `color` is `#rrggbb` or a theme colour such as `charts.blue`.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "color"
+            ],
+            "properties": {
+              "folder": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "prefix": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "color": {
+                "type": "string",
+                "pattern": "^(#[0-9a-fA-F]{6}|[a-zA-Z]+(\\.[a-zA-Z0-9]+)+)$"
+              }
+            }
+          }
+        },
+        "vaultNotes.graph.repulsion": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.2,
+          "maximum": 5,
+          "markdownDescription": "Repulsion strength multiplier. It also grows by itself with the number of nodes."
+        },
+        "vaultNotes.graph.linkDistance": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.3,
+          "maximum": 4,
+          "markdownDescription": "Link length multiplier. Links also get longer by themselves in big graphs."
+        },
+        "vaultNotes.graph.gravity": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 4,
+          "markdownDescription": "Strength of the pull towards the centre."
+        },
+        "vaultNotes.graph.nodeSize": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.4,
+          "maximum": 3,
+          "markdownDescription": "Node size multiplier."
+        },
+        "vaultNotes.graph.linkOpacity": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.05,
+          "maximum": 1,
+          "markdownDescription": "Link opacity. Graphs over 300 nodes fade links further on their own; hovering a node shows its links in full."
+        },
+        "vaultNotes.graph.labelZoom": {
+          "type": "number",
+          "default": 0.8,
+          "minimum": 0.1,
+          "maximum": 4,
+          "markdownDescription": "Zoom level from which labels of every node are shown; below it only the most connected ones are."
         }
       }
     }
