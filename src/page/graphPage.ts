@@ -28,7 +28,7 @@ import {
   type Simulation,
 } from './layout'
 import { drawScene, forgetLabelWidths, screenRadius, type Scene, type Theme, type View } from './render'
-import { edgeOpacity, layoutParams } from './scaling'
+import { layoutParams } from './scaling'
 import { SettingsPanel } from './settingsPanel'
 
 declare function acquireVsCodeApi(): { postMessage(message: unknown): void }
@@ -81,6 +81,8 @@ const empty = element<HTMLDivElement>('empty')
 const gearButton = element<HTMLButtonElement>('gear')
 
 let settings: GraphSettings = defaultSettings()
+let groupsFromObsidian = false
+let lineWidth = 1
 let grouping: Grouping = { groupOf: new Int32Array(0), groups: [] }
 let nodeColors: string[] = []
 let legendHover = NO_GROUP
@@ -220,12 +222,23 @@ function saveSetting(key: SettingKey, value: unknown): void {
   pendingSaves.set(key, timer)
 }
 
-function receiveSettings(incoming: GraphSettings): void {
+interface SettingsMessage {
+  op: 'settings'
+  settings: GraphSettings
+  groupsFromObsidian: boolean
+  lineWidth: number
+}
+
+function receiveSettings(message: SettingsMessage): void {
   if (pendingSaves.size > 0 || Date.now() < ignoreEchoUntil) return
-  const changed = changedKeys(settings, incoming)
-  settings = incoming
-  settingsPanel.show(settings)
+  const changed = changedKeys(settings, message.settings)
+  const lineWidthChanged = lineWidth !== message.lineWidth
+  settings = message.settings
+  groupsFromObsidian = message.groupsFromObsidian
+  lineWidth = message.lineWidth
+  settingsPanel.show(settings, groupsFromObsidian)
   for (const key of changed) applySettings(key)
+  if (lineWidthChanged) requestDraw()
 }
 
 function changedKeys(before: GraphSettings, after: GraphSettings): SettingKey[] {
@@ -407,7 +420,8 @@ function scene(): Scene {
     lit,
     matches,
     colors: nodeColors,
-    edgeOpacity: edgeOpacity(nodes.length, settings),
+    edgeOpacity: settings.linkOpacity,
+    lineWidth,
     labelZoom: settings.labelZoom,
     view,
     width,
@@ -611,8 +625,8 @@ searchInput.addEventListener('input', () => {
 })
 
 window.addEventListener('message', (event: MessageEvent) => {
-  const message = event.data as PageInfo | { op: 'settings'; settings: GraphSettings }
-  if (message?.op === 'settings') receiveSettings(message.settings)
+  const message = event.data as PageInfo | SettingsMessage
+  if (message?.op === 'settings') receiveSettings(message)
   else if (message?.op === 'graph') loadGraph(message)
 })
 

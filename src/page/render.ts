@@ -53,6 +53,8 @@ export interface Scene {
   // Color CSS de cada nodo; '' = el color por defecto del tema.
   colors: string[]
   edgeOpacity: number
+  // Multiplicador del grosor de las aristas.
+  lineWidth: number
   labelZoom: number
   view: View
   width: number
@@ -112,7 +114,7 @@ function drawEdges(context: CanvasRenderingContext2D, scene: Scene): void {
     { highlighted: false, alpha: filtering ? scene.edgeOpacity * DIM_ALPHA : scene.edgeOpacity, color: theme.edge },
     { highlighted: true, alpha: HIGHLIGHT_EDGE_ALPHA, color: theme.foreground },
   ]
-  context.lineWidth = 1 / scene.view.zoom
+  context.lineWidth = scene.lineWidth / scene.view.zoom
   for (const pass of passes) {
     context.globalAlpha = pass.alpha
     context.strokeStyle = pass.color

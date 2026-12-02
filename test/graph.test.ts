@@ -146,6 +146,33 @@ describe('pageMessage', () => {
   })
 })
 
+describe('pageMessage options', () => {
+  const global: Scope = { mode: 'global', depth: 1, folder: null, centerKey: null }
+
+  it('drops orphan notes when showOrphans is off', () => {
+    const graph = chain()
+    const message = pageMessage(graph, global, visible(graph, global), { withTags: false, showOrphans: false })
+    expect(message.nodes.map((node) => node.label)).toEqual(['a', 'b', 'c', 'd'])
+    expect(message.edges).toEqual([[0, 1], [1, 2], [2, 3]])
+  })
+
+  it('keeps the centre note of a local graph even if it is an orphan', () => {
+    const graph = chain()
+    const scope = local('e', 1)
+    const message = pageMessage(graph, scope, visible(graph, scope), { withTags: false, showOrphans: false })
+    expect(message.nodes.map((node) => node.label)).toEqual(['e'])
+  })
+
+  it('sends tags only when asked and only for notes that have them', () => {
+    const graph = linkNotes([note('a.md', '#idea [[b]]'), note('b.md')])
+    const without = pageMessage(graph, global, visible(graph, global))
+    expect(without.nodes[0].tags).toBeUndefined()
+    const withTags = pageMessage(graph, global, visible(graph, global), { withTags: true, showOrphans: true })
+    expect(withTags.nodes[0].tags).toEqual(['idea'])
+    expect(withTags.nodes[1].tags).toBeUndefined()
+  })
+})
+
 describe('folder mode', () => {
   function vault(): Graph {
     return linkNotes([

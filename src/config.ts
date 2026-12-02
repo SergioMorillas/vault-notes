@@ -1,5 +1,7 @@
 import * as vscode from 'vscode'
-import { NUMERIC_KEYS, sanitizeSettings, type GraphSettings, type SettingKey } from './graphSettings'
+import { NUMERIC_KEYS, type SettingKey } from './graphSettings'
+import type { ObsidianGraph } from './obsidianGraph'
+import { resolveSettings, type ExplicitSettings, type ResolvedSettings } from './resolveSettings'
 
 const SECTION = 'vaultNotes'
 
@@ -50,11 +52,32 @@ export function affectsGraphSettings(event: vscode.ConfigurationChangeEvent): bo
   return event.affectsConfiguration(GRAPH_SECTION)
 }
 
-export function graphSettings(): GraphSettings {
+const GRAPH_KEYS: SettingKey[] = ['colorBy', 'groups', ...NUMERIC_KEYS]
+
+export function useObsidianSettings(): boolean {
+  return vscode.workspace.getConfiguration(GRAPH_SECTION).get<boolean>('useObsidianSettings', true)
+}
+
+// Solo lo que el usuario puso a mano (usuario, workspace o carpeta); `get` mezclaría los valores por defecto.
+function explicitGraphSettings(): ExplicitSettings {
   const graph = vscode.workspace.getConfiguration(GRAPH_SECTION)
-  const raw: Partial<Record<SettingKey, unknown>> = { colorBy: graph.get('colorBy'), groups: graph.get('groups') }
-  for (const key of NUMERIC_KEYS) raw[key] = graph.get(key)
-  return sanitizeSettings(raw)
+  const explicit: ExplicitSettings = {}
+  for (const key of GRAPH_KEYS) {
+    const found = graph.inspect(key)
+    const value = found?.workspaceFolderValue ?? found?.workspaceValue ?? found?.globalValue
+    if (value !== undefined) explicit[key] = value
+  }
+  return explicit
+}
+
+export function graphSettings(obsidian: ObsidianGraph | null): ResolvedSettings {
+  return resolveSettings(explicitGraphSettings(), useObsidianSettings() ? obsidian : null)
+}
+
+// Tras actualizar la extensión sin recargar la ventana, VS Code aún no conoce los ajustes nuevos
+// y `update` falla. Un ajuste registrado siempre tiene valor por defecto.
+export function isGraphSettingRegistered(key: SettingKey): boolean {
+  return vscode.workspace.getConfiguration(GRAPH_SECTION).inspect(key)?.defaultValue !== undefined
 }
 
 // Global salvo que el ajuste ya tenga valor en el workspace: ahí se quedaría tapado.

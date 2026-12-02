@@ -3,6 +3,7 @@
 // (local, global y carpeta).
 
 import { extractLinks, joinRelative, type LinkTarget } from './links'
+import { extractTags } from './tags'
 
 const NOTE_EXT = '.md'
 const GHOST_PREFIX = 'ghost:'
@@ -22,6 +23,7 @@ export interface GraphNode {
   label: string
   folder: string
   ghost: boolean
+  tags: string[]
 }
 
 export interface Graph {
@@ -60,6 +62,7 @@ export function linkNotes(notes: NoteSource[]): Graph {
       label: fileStemOf(note.relative),
       folder: parentFolder(note.relative),
       ghost: false,
+      tags: extractTags(note.text),
     })
   }
 
@@ -93,7 +96,7 @@ function ghostNode(nodes: GraphNode[], ghosts: Map<string, number>, link: LinkTa
   const known = ghosts.get(key)
   if (known !== undefined) return known
   const position = nodes.length
-  nodes.push({ key, label: name, folder: '', ghost: true })
+  nodes.push({ key, label: name, folder: '', ghost: true, tags: [] })
   ghosts.set(key, position)
   return position
 }
@@ -271,6 +274,8 @@ export interface PageNode {
   ghost: boolean
   outside: boolean
   degree: number
+  // Solo con `withTags` y si la nota tiene alguna.
+  tags?: string[]
 }
 
 export interface PageMessage {
@@ -287,13 +292,33 @@ export interface PageMessage {
 
 // Solo los nodos visibles, con las aristas renumeradas a los índices de la
 // página. `degree` cuenta el grafo entero.
-export function pageMessage(graph: Graph, scope: Scope, shown: Visible): PageMessage {
+export interface PageOptions {
+  withTags: boolean
+  showOrphans: boolean
+}
+
+const DEFAULT_PAGE_OPTIONS: PageOptions = { withTags: false, showOrphans: true }
+
+// Las notas sin ningún enlace se quitan salvo la central del modo local.
+function withoutOrphans(graph: Graph, shown: Visible): Visible {
+  const counts = degrees(graph)
+  const indices = shown.indices.filter((position) => counts[position] > 0 || position === shown.center)
+  return { ...shown, indices }
+}
+
+export function pageMessage(
+  graph: Graph,
+  scope: Scope,
+  visibleNodes: Visible,
+  options: PageOptions = DEFAULT_PAGE_OPTIONS,
+): PageMessage {
+  const shown = options.showOrphans ? visibleNodes : withoutOrphans(graph, visibleNodes)
   const counts = degrees(graph)
   const pageIndex = new Map<number, number>()
   shown.indices.forEach((graphIndex, page) => pageIndex.set(graphIndex, page))
   const nodes = shown.indices.map((position) => {
     const node = graph.nodes[position]
-    return {
+    const pageNode: PageNode = {
       key: node.key,
       label: node.label,
       folder: node.folder,
@@ -301,6 +326,8 @@ export function pageMessage(graph: Graph, scope: Scope, shown: Visible): PageMes
       outside: shown.outside.has(position),
       degree: counts[position],
     }
+    if (options.withTags && node.tags.length > 0) pageNode.tags = node.tags
+    return pageNode
   })
   const edges: Array<[number, number]> = []
   for (const [from, to] of graph.edges) {

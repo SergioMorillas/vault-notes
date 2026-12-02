@@ -38,6 +38,8 @@ export class SettingsPanel {
   private readonly colorBySelect = document.createElement('select')
   private readonly rulesList = document.createElement('div')
   private groupsSection!: HTMLElement
+  private readonly rulesEditor = document.createElement('div')
+  private readonly obsidianNotice = document.createElement('p')
 
   constructor(
     private readonly root: HTMLElement,
@@ -57,11 +59,13 @@ export class SettingsPanel {
     return !this.root.hidden
   }
 
-  show(settings: GraphSettings): void {
+  show(settings: GraphSettings, groupsFromObsidian = false): void {
     this.settings = settings
     for (const key of NUMERIC_KEYS) this.showSlider(key, settings[key])
     this.colorBySelect.value = settings.colorBy
     this.groupsSection.hidden = settings.colorBy !== 'rules'
+    this.rulesEditor.hidden = groupsFromObsidian
+    this.obsidianNotice.hidden = !groupsFromObsidian
     this.renderRules()
   }
 
@@ -103,7 +107,11 @@ export class SettingsPanel {
     const hint = document.createElement('p')
     hint.className = 'hint'
     hint.textContent = 'First match wins. Folder: path start, e.g. wiki. Prefix: file name start, e.g. MOC .'
-    section.append(hint, this.rulesList, add)
+    this.rulesEditor.append(hint, this.rulesList, add)
+    this.obsidianNotice.className = 'hint'
+    this.obsidianNotice.textContent =
+      'Groups come from .obsidian/graph.json. Choose another colour mode, or set groups in settings.json, to use your own.'
+    section.append(this.obsidianNotice, this.rulesEditor)
     return section
   }
 

@@ -65,6 +65,14 @@ describe('validateUpdate', () => {
   })
 })
 
+describe('link opacity floor', () => {
+  it('never lets links vanish', () => {
+    expect(NUMERIC_SETTINGS.linkOpacity.min).toBeGreaterThanOrEqual(0.25)
+    expect(sanitizeSettings({ linkOpacity: 0.01 }).linkOpacity).toBe(NUMERIC_SETTINGS.linkOpacity.min)
+    expect(validateUpdate('linkOpacity', 0.1).ok).toBe(false)
+  })
+})
+
 describe('sanitizeSettings', () => {
   it('returns the defaults for an empty configuration', () => {
     expect(sanitizeSettings({})).toEqual(defaultSettings())

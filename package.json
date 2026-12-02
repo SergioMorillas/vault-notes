@@ -2,7 +2,7 @@
   "name": "vault-notes",
   "displayName": "Vault Notes",
   "description": "Browse, link-graph and curate Markdown notes for Obsidian-style Markdown vaults, right inside VS Code.",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "publisher": "SergioMorillasCarmona",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -267,6 +267,11 @@
           "scope": "machine",
           "markdownDescription": "Vault folder used by `cerebro`. Passed to it as `CEREBRO_VAULT`; notes it reports open from here."
         },
+        "vaultNotes.graph.useObsidianSettings": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read `.obsidian/graph.json` of the vault (colour groups, forces, node and line size, orphans). A graph setting set here explicitly always wins; the file is never modified."
+        },
         "vaultNotes.graph.colorBy": {
           "type": "string",
           "enum": [
@@ -340,9 +345,9 @@
         "vaultNotes.graph.linkOpacity": {
           "type": "number",
           "default": 1,
-          "minimum": 0.05,
+          "minimum": 0.25,
           "maximum": 1,
-          "markdownDescription": "Link opacity. Graphs over 300 nodes fade links further on their own; hovering a node shows its links in full."
+          "markdownDescription": "Link opacity. Never below 0.25 so links stay visible; hovering a node shows its links in full."
         },
         "vaultNotes.graph.labelZoom": {
           "type": "number",

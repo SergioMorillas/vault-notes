@@ -15,6 +15,8 @@ export interface GroupNode {
   folder: string
   label: string
   ghost: boolean
+  // En minúsculas y sin `#`; solo llegan a la página si alguna regla usa `tag`.
+  tags?: string[]
 }
 
 export interface Group {
@@ -72,16 +74,28 @@ function isInsideFolder(folder: string, wanted: string): boolean {
   return folder === wanted || folder.startsWith(`${wanted}/`)
 }
 
+function hasTag(tags: string[], wanted: string): boolean {
+  return tags.some((tag) => tag === wanted || tag.startsWith(`${wanted}/`))
+}
+
+function containsText(text: string, wanted: string): boolean {
+  return text.toLowerCase().includes(wanted.toLowerCase())
+}
+
 // El editor deja campos vacíos mientras se escribe: cuentan como ausentes.
 export function ruleMatches(rule: GroupRule, node: GroupNode): boolean {
-  const { folder, prefix } = rule
-  if (!folder && !prefix) return false
+  const { folder, prefix, path, file, tag } = rule
+  if (!folder && !prefix && !path && !file && !tag) return false
   if (folder && !isInsideFolder(node.folder, folder)) return false
   if (prefix && !node.label.toLowerCase().startsWith(prefix.toLowerCase())) return false
+  if (path && !containsText(`${node.folder}/${node.label}`, path)) return false
+  if (file && !containsText(node.label, file)) return false
+  if (tag && !hasTag(node.tags ?? [], tag)) return false
   return true
 }
 
 export function ruleName(rule: GroupRule): string {
+  if (rule.label) return rule.label
   const parts: string[] = []
   if (rule.folder) parts.push(`${rule.folder}/`)
   if (rule.prefix) parts.push(`${rule.prefix}…`)

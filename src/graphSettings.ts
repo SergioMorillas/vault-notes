@@ -6,6 +6,12 @@ export type ColorBy = 'folder' | 'rules' | 'none'
 export interface GroupRule {
   folder?: string
   prefix?: string
+  // Solo las reglas que salen de `.obsidian/graph.json`: nunca de los ajustes de VS Code.
+  // `path` y `file` buscan texto contenido (como Obsidian); `label` es la consulta original.
+  path?: string
+  file?: string
+  tag?: string
+  label?: string
   color: string
 }
 
@@ -18,7 +24,7 @@ export const NUMERIC_SETTINGS = {
   linkDistance: { min: 0.3, max: 4, fallback: 1, step: 0.05 },
   gravity: { min: 0, max: 4, fallback: 1, step: 0.05 },
   nodeSize: { min: 0.4, max: 3, fallback: 1, step: 0.05 },
-  linkOpacity: { min: 0.05, max: 1, fallback: 1, step: 0.05 },
+  linkOpacity: { min: 0.25, max: 1, fallback: 1, step: 0.05 },
   labelZoom: { min: 0.1, max: 4, fallback: 0.8, step: 0.05 },
 } as const
 

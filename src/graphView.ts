@@ -1,7 +1,10 @@
+import { promises as fs } from 'fs'
 import * as path from 'path'
 import * as vscode from 'vscode'
-import { affectsGraphSettings, configuredVaults, graphSettings, writeGraphSetting } from './config'
+import { affectsGraphSettings, configuredVaults, graphSettings, isGraphSettingRegistered, writeGraphSetting } from './config'
 import { validateUpdate, type SettingKey } from './graphSettings'
+import { OBSIDIAN_GRAPH_FILE, parseObsidianGraph, type ObsidianGraph } from './obsidianGraph'
+import { usesTags, type ResolvedSettings } from './resolveSettings'
 import { resolveFolderContext, isInside } from './folderContext'
 import {
   MAX_LOCAL_DEPTH,
@@ -21,6 +24,8 @@ import { renderPage } from './webviewHtml'
 const REFRESH_DEBOUNCE_MS = 300
 const WHOLE_VAULT = '*'
 const FOCUS_COMMAND = 'vaultNotes.graph.focus'
+const RELOAD_COMMAND = 'workbench.action.reloadWindow'
+const RELOAD_LABEL = 'Reload Window'
 
 interface GraphSource {
   root: string
@@ -50,6 +55,12 @@ export class GraphView implements vscode.WebviewViewProvider {
   private watcher: vscode.FileSystemWatcher | undefined
   private watchedRoot: string | undefined
   private postCounter = 0
+  private obsidian: { root: string; graph: ObsidianGraph | null } | undefined
+  private obsidianWatcher: vscode.FileSystemWatcher | undefined
+  private output: vscode.OutputChannel | undefined
+  // Lo que cambia la forma del grafo enviado (no solo cómo se pinta).
+  private postedShape: string | undefined
+  private reloadPrompt: Thenable<unknown> | undefined
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -67,6 +78,7 @@ export class GraphView implements vscode.WebviewViewProvider {
         if (affectsGraphSettings(event)) void this.postSettings()
       }),
       { dispose: () => this.disposeWatcher() },
+      { dispose: () => this.obsidianWatcher?.dispose() },
     )
     this.followEditor(vscode.window.activeTextEditor, false)
   }
@@ -134,13 +146,65 @@ export class GraphView implements vscode.WebviewViewProvider {
     }
   }
 
+  private async resolveSettings(): Promise<ResolvedSettings> {
+    const root = this.currentSource()?.root
+    const obsidian = root === undefined ? null : await this.obsidianGraph(root)
+    return graphSettings(obsidian)
+  }
+
+  private async obsidianGraph(root: string): Promise<ObsidianGraph | null> {
+    if (this.obsidian?.root === root) return this.obsidian.graph
+    const file = path.join(root, OBSIDIAN_GRAPH_FILE)
+    let graph: ObsidianGraph | null = null
+    try {
+      graph = parseObsidianGraph(await fs.readFile(file, 'utf8'))
+    } catch {
+      graph = null
+    }
+    this.obsidian = { root, graph }
+    this.watchObsidian(root)
+    for (const query of graph?.ignored ?? []) this.log(`graph.json: ignored group ${query}`)
+    return graph
+  }
+
+  private watchObsidian(root: string): void {
+    this.obsidianWatcher?.dispose()
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), OBSIDIAN_GRAPH_FILE))
+    const reload = (): void => {
+      this.obsidian = undefined
+      void this.postSettings()
+    }
+    watcher.onDidCreate(reload)
+    watcher.onDidChange(reload)
+    watcher.onDidDelete(reload)
+    this.obsidianWatcher = watcher
+  }
+
+  private log(line: string): void {
+    this.output ??= vscode.window.createOutputChannel('Vault Notes')
+    this.output.appendLine(line)
+  }
+
   private async postSettings(): Promise<void> {
-    await this.view?.webview.postMessage({ op: 'settings', settings: graphSettings() })
+    const resolved = await this.resolveSettings()
+    const { settings, groupsFromObsidian, lineWidth } = resolved
+    await this.view?.webview.postMessage({ op: 'settings', settings, groupsFromObsidian, lineWidth })
+    if (this.postedShape !== undefined && this.postedShape !== shapeOf(resolved)) await this.post()
+  }
+
+  private promptReload(): void {
+    if (this.reloadPrompt !== undefined) return
+    const message = 'Vault Notes was updated but this window still has the old settings list. Reload the window to save graph settings.'
+    this.reloadPrompt = vscode.window.showWarningMessage(message, RELOAD_LABEL).then((choice) => {
+      this.reloadPrompt = undefined
+      if (choice === RELOAD_LABEL) void vscode.commands.executeCommand(RELOAD_COMMAND)
+    })
   }
 
   private async changeSetting(key: unknown, value: unknown): Promise<void> {
     const checked = validateUpdate(key, value)
     if (!checked.ok) return this.postSettings()
+    if (!isGraphSettingRegistered(key as SettingKey)) return this.promptReload()
     try {
       await writeGraphSetting(key as SettingKey, checked.value)
     } catch (error) {
@@ -217,7 +281,11 @@ export class GraphView implements vscode.WebviewViewProvider {
     const graph = await this.graphFor(source.root)
     if (ticket !== this.postCounter) return
     const scope = this.scopeFor(source)
-    const message = pageMessage(graph, scope, visible(graph, scope))
+    const resolved = await this.resolveSettings()
+    if (ticket !== this.postCounter) return
+    this.postedShape = shapeOf(resolved)
+    const options = { withTags: usesTags(resolved.settings), showOrphans: resolved.showOrphans }
+    const message = pageMessage(graph, scope, visible(graph, scope), options)
     await view.webview.postMessage({ ...message, source: source.label, sourceTitle: source.root })
   }
 
@@ -282,4 +350,8 @@ export class GraphView implements vscode.WebviewViewProvider {
       if (this.view?.visible) void this.post()
     }, REFRESH_DEBOUNCE_MS)
   }
+}
+
+function shapeOf(resolved: ResolvedSettings): string {
+  return `${usesTags(resolved.settings)}|${resolved.showOrphans}`
 }

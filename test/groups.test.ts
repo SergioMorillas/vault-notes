@@ -1,9 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { NO_GROUP, PALETTE, assignGroups, assignPalette, ruleMatches, topFolder, type GroupNode } from '../src/page/groups'
+import { NO_GROUP, PALETTE, assignGroups, assignPalette, ruleMatches, ruleName, topFolder, type GroupNode } from '../src/page/groups'
 
-function note(folder: string, label: string, ghost = false): GroupNode {
-  return { folder, label, ghost }
+function note(folder: string, label: string, ghost = false, tags?: string[]): GroupNode {
+  return { folder, label, ghost, tags }
 }
+
+describe('ruleMatches (Obsidian rules)', () => {
+  it('matches path as a case-insensitive substring of the whole path', () => {
+    expect(ruleMatches({ path: '01-comun', color: '#000000' }, note('01-Comun/sub', 'x'))).toBe(true)
+    expect(ruleMatches({ path: 'comun/x', color: '#000000' }, note('01-Comun', 'x'))).toBe(true)
+    expect(ruleMatches({ path: 'webs', color: '#000000' }, note('10-Otro', 'x'))).toBe(false)
+  })
+
+  it('matches file as a substring of the file name only', () => {
+    expect(ruleMatches({ file: 'Tablero', color: '#000000' }, note('a', '00-tablero'))).toBe(true)
+    expect(ruleMatches({ file: 'a', color: '#000000' }, note('a', 'zzz'))).toBe(false)
+  })
+
+  it('matches tags exactly and by nesting, never by string prefix', () => {
+    const rule = { tag: 'proyecto', color: '#000000' }
+    expect(ruleMatches(rule, note('', 'x', false, ['proyecto']))).toBe(true)
+    expect(ruleMatches(rule, note('', 'x', false, ['proyecto/alpha']))).toBe(true)
+    expect(ruleMatches(rule, note('', 'x', false, ['proyectos']))).toBe(false)
+    expect(ruleMatches(rule, note('', 'x'))).toBe(false)
+  })
+
+  it('names a rule by its Obsidian query', () => {
+    expect(ruleName({ path: 'a', label: 'path:"a"', color: '#000000' })).toBe('path:"a"')
+  })
+})
 
 describe('ruleMatches', () => {
   it('matches a folder by path prefix, not by string prefix', () => {
