@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseObsidianGraph, parseQuery, rgbToHex } from '../src/obsidianGraph'
+import { parseObsidianGraph, rgbToHex } from '../src/obsidianGraph'
 
 const REAL_SHAPE = JSON.stringify({
   'collapse-filter': true,
@@ -32,35 +32,12 @@ describe('rgbToHex', () => {
   })
 })
 
-describe('parseQuery', () => {
-  it('reads quoted and bare terms', () => {
-    expect(parseQuery('path:"01-Comun"')).toEqual({ path: '01-Comun' })
-    expect(parseQuery('path:wiki/ai')).toEqual({ path: 'wiki/ai' })
-    expect(parseQuery('file:"00 Tablero"')).toEqual({ file: '00 Tablero' })
-  })
-
-  it('normalises tags: no hash, lower case', () => {
-    expect(parseQuery('tag:#Project/Alpha')).toEqual({ tag: 'project/alpha' })
-    expect(parseQuery('tag:todo')).toEqual({ tag: 'todo' })
-  })
-
-  it('requires every term when several are given', () => {
-    expect(parseQuery('path:wiki tag:#idea')).toEqual({ path: 'wiki', tag: 'idea' })
-  })
-
-  it('rejects what it cannot translate', () => {
-    for (const query of ['', 'hello', 'path:a OR path:b', '-path:a', '(path:a)', 'line:(x y)', 'path:a path:b', 'tag:', 'path:""', '/re/']) {
-      expect(parseQuery(query), query).toBeNull()
-    }
-  })
-})
-
 describe('parseObsidianGraph', () => {
   it('translates groups in order with their query as label', () => {
     const parsed = parseObsidianGraph(REAL_SHAPE)
     expect(parsed?.groups).toEqual([
-      { file: '00-Tablero', label: 'file:"00-Tablero"', color: '#ffffff' },
-      { path: '01-Comun', label: 'path:"01-Comun"', color: '#95a5a6' },
+      { query: [[{ kind: 'file', value: '00-Tablero', negated: false }]], label: 'file:"00-Tablero"', color: '#ffffff' },
+      { query: [[{ kind: 'path', value: '01-Comun', negated: false }]], label: 'path:"01-Comun"', color: '#95a5a6' },
     ])
   })
 
@@ -78,7 +55,7 @@ describe('parseObsidianGraph', () => {
     const parsed = parseObsidianGraph(
       JSON.stringify({
         colorGroups: [
-          { query: 'path:a OR path:b', color: { a: 1, rgb: 1 } },
+          { query: 'hello', color: { a: 1, rgb: 1 } },
           { query: 'path:ok', color: { a: 1, rgb: 2 } },
           { query: 'path:nocolor' },
           { query: 5, color: { rgb: 1 } },
@@ -87,13 +64,29 @@ describe('parseObsidianGraph', () => {
         ],
       }),
     )
-    expect(parsed?.groups.map((group) => group.path)).toEqual(['ok'])
+    expect(parsed?.groups.map((group) => group.label)).toEqual(['path:ok'])
     expect(parsed?.ignored).toHaveLength(5)
+  })
+
+  it('reads the search filter and hideUnresolved', () => {
+    const parsed = parseObsidianGraph(JSON.stringify({ search: '-path:raw -file:index', hideUnresolved: true }))
+    expect(parsed?.hideUnresolved).toBe(true)
+    expect(parsed?.search).toEqual([
+      [{ kind: 'path', value: 'raw', negated: true }, { kind: 'file', value: 'index', negated: true }],
+    ])
+  })
+
+  it('logs unsupported terms but keeps the rest of the query', () => {
+    const parsed = parseObsidianGraph(JSON.stringify({ search: 'path:wiki hello', colorGroups: [] }))
+    expect(parsed?.search).toEqual([[{ kind: 'path', value: 'wiki', negated: false }]])
+    expect(parsed?.ignored).toEqual(['search: unsupported term hello'])
   })
 
   it('tolerates missing and mistyped fields', () => {
     const parsed = parseObsidianGraph(JSON.stringify({ colorGroups: 'x', repelStrength: 'high', showOrphans: 'yes' }))
-    expect(parsed).toEqual({ groups: [], forces: {}, lineWidth: undefined, showOrphans: undefined, ignored: [] })
+    expect(parsed).toEqual({
+      groups: [], forces: {}, lineWidth: undefined, showOrphans: undefined, search: null, hideUnresolved: false, ignored: [],
+    })
   })
 
   it('returns null for malformed JSON and non-objects', () => {

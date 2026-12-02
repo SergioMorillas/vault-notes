@@ -70,8 +70,9 @@ function explicitGraphSettings(): ExplicitSettings {
   return explicit
 }
 
-export function graphSettings(obsidian: ObsidianGraph | null): ResolvedSettings {
-  return resolveSettings(explicitGraphSettings(), useObsidianSettings() ? obsidian : null)
+export function graphSettings(obsidian: ObsidianGraph | null, ignore: string[]): ResolvedSettings {
+  const imported = useObsidianSettings()
+  return resolveSettings(explicitGraphSettings(), imported ? obsidian : null, imported ? ignore : [])
 }
 
 // Tras actualizar la extensión sin recargar la ventana, VS Code aún no conoce los ajustes nuevos

@@ -1,6 +1,7 @@
 // Reparto de las notas en grupos de color: por carpeta de primer nivel o por reglas del usuario.
 
 import type { ColorBy, GroupRule } from '../graphSettings'
+import { matchesSearch } from '../searchQuery'
 
 export const NO_GROUP = -1
 const ROOT_FOLDER_NAME = '(root)'
@@ -74,23 +75,13 @@ function isInsideFolder(folder: string, wanted: string): boolean {
   return folder === wanted || folder.startsWith(`${wanted}/`)
 }
 
-function hasTag(tags: string[], wanted: string): boolean {
-  return tags.some((tag) => tag === wanted || tag.startsWith(`${wanted}/`))
-}
-
-function containsText(text: string, wanted: string): boolean {
-  return text.toLowerCase().includes(wanted.toLowerCase())
-}
-
 // El editor deja campos vacíos mientras se escribe: cuentan como ausentes.
 export function ruleMatches(rule: GroupRule, node: GroupNode): boolean {
-  const { folder, prefix, path, file, tag } = rule
-  if (!folder && !prefix && !path && !file && !tag) return false
+  const { folder, prefix, query } = rule
+  if (!folder && !prefix && !query) return false
   if (folder && !isInsideFolder(node.folder, folder)) return false
   if (prefix && !node.label.toLowerCase().startsWith(prefix.toLowerCase())) return false
-  if (path && !containsText(`${node.folder}/${node.label}`, path)) return false
-  if (file && !containsText(node.label, file)) return false
-  if (tag && !hasTag(node.tags ?? [], tag)) return false
+  if (query && !matchesSearch(query, node)) return false
   return true
 }
 

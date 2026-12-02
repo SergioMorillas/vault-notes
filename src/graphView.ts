@@ -3,7 +3,8 @@ import * as path from 'path'
 import * as vscode from 'vscode'
 import { affectsGraphSettings, configuredVaults, graphSettings, isGraphSettingRegistered, writeGraphSetting } from './config'
 import { validateUpdate, type SettingKey } from './graphSettings'
-import { OBSIDIAN_GRAPH_FILE, parseObsidianGraph, type ObsidianGraph } from './obsidianGraph'
+import { filterGraph, invalidIgnoreEntries, parseIgnoreFilters } from './graphFilters'
+import { OBSIDIAN_APP_FILE, OBSIDIAN_GRAPH_FILE, parseObsidianGraph, type ObsidianGraph } from './obsidianGraph'
 import { usesTags, type ResolvedSettings } from './resolveSettings'
 import { resolveFolderContext, isInside } from './folderContext'
 import {
@@ -26,6 +27,7 @@ const WHOLE_VAULT = '*'
 const FOCUS_COMMAND = 'vaultNotes.graph.focus'
 const RELOAD_COMMAND = 'workbench.action.reloadWindow'
 const RELOAD_LABEL = 'Reload Window'
+const OBSIDIAN_FILES_PATTERN = '.obsidian/{app,graph}.json'
 
 interface GraphSource {
   root: string
@@ -55,7 +57,8 @@ export class GraphView implements vscode.WebviewViewProvider {
   private watcher: vscode.FileSystemWatcher | undefined
   private watchedRoot: string | undefined
   private postCounter = 0
-  private obsidian: { root: string; graph: ObsidianGraph | null } | undefined
+  private obsidian: { root: string; graph: ObsidianGraph | null; ignore: string[] } | undefined
+  private filtered: { graph: Graph; signature: string; result: Graph } | undefined
   private obsidianWatcher: vscode.FileSystemWatcher | undefined
   private output: vscode.OutputChannel | undefined
   // Lo que cambia la forma del grafo enviado (no solo cómo se pinta).
@@ -148,28 +151,25 @@ export class GraphView implements vscode.WebviewViewProvider {
 
   private async resolveSettings(): Promise<ResolvedSettings> {
     const root = this.currentSource()?.root
-    const obsidian = root === undefined ? null : await this.obsidianGraph(root)
-    return graphSettings(obsidian)
+    if (root === undefined) return graphSettings(null, [])
+    const { graph, ignore } = await this.obsidianFiles(root)
+    return graphSettings(graph, ignore)
   }
 
-  private async obsidianGraph(root: string): Promise<ObsidianGraph | null> {
-    if (this.obsidian?.root === root) return this.obsidian.graph
-    const file = path.join(root, OBSIDIAN_GRAPH_FILE)
-    let graph: ObsidianGraph | null = null
-    try {
-      graph = parseObsidianGraph(await fs.readFile(file, 'utf8'))
-    } catch {
-      graph = null
-    }
-    this.obsidian = { root, graph }
+  private async obsidianFiles(root: string): Promise<{ graph: ObsidianGraph | null; ignore: string[] }> {
+    if (this.obsidian?.root === root) return this.obsidian
+    const graph = parseObsidianGraph((await readOptional(path.join(root, OBSIDIAN_GRAPH_FILE))) ?? '')
+    const ignore = parseIgnoreFilters((await readOptional(path.join(root, OBSIDIAN_APP_FILE))) ?? '')
+    this.obsidian = { root, graph, ignore }
     this.watchObsidian(root)
-    for (const query of graph?.ignored ?? []) this.log(`graph.json: ignored group ${query}`)
-    return graph
+    for (const line of graph?.ignored ?? []) this.log(`graph.json: ignored ${line}`)
+    for (const entry of invalidIgnoreEntries(ignore)) this.log(`app.json: invalid regex in userIgnoreFilters ${entry}`)
+    return this.obsidian
   }
 
   private watchObsidian(root: string): void {
     this.obsidianWatcher?.dispose()
-    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), OBSIDIAN_GRAPH_FILE))
+    const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(root), OBSIDIAN_FILES_PATTERN))
     const reload = (): void => {
       this.obsidian = undefined
       void this.postSettings()
@@ -280,13 +280,22 @@ export class GraphView implements vscode.WebviewViewProvider {
     }
     const graph = await this.graphFor(source.root)
     if (ticket !== this.postCounter) return
-    const scope = this.scopeFor(source)
     const resolved = await this.resolveSettings()
     if (ticket !== this.postCounter) return
+    const visibleGraph = this.withFilters(graph, resolved)
+    const scope = this.scopeFor(source)
     this.postedShape = shapeOf(resolved)
     const options = { withTags: usesTags(resolved.settings), showOrphans: resolved.showOrphans }
-    const message = pageMessage(graph, scope, visible(graph, scope), options)
+    const message = pageMessage(visibleGraph, scope, visible(visibleGraph, scope), options)
     await view.webview.postMessage({ ...message, source: source.label, sourceTitle: source.root })
+  }
+
+  private withFilters(graph: Graph, resolved: ResolvedSettings): Graph {
+    const signature = JSON.stringify(resolved.filters)
+    if (this.filtered?.graph === graph && this.filtered.signature === signature) return this.filtered.result
+    const result = filterGraph(graph, resolved.filters)
+    this.filtered = { graph, signature, result }
+    return result
   }
 
   private emptyMessage(): PageMessage & { source: string } {
@@ -353,5 +362,13 @@ export class GraphView implements vscode.WebviewViewProvider {
 }
 
 function shapeOf(resolved: ResolvedSettings): string {
-  return `${usesTags(resolved.settings)}|${resolved.showOrphans}`
+  return `${usesTags(resolved.settings)}|${resolved.showOrphans}|${JSON.stringify(resolved.filters)}`
+}
+
+async function readOptional(file: string): Promise<string | undefined> {
+  try {
+    return await fs.readFile(file, 'utf8')
+  } catch {
+    return undefined
+  }
 }

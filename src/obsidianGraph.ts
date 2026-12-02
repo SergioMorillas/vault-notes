@@ -8,16 +8,18 @@
 //   centerStrength (0-1, def. 0.5187)   → gravity       = valor / 0.5187
 //   nodeSizeMultiplier                  → nodeSize      = valor
 //   lineSizeMultiplier                  → lineWidth     = valor
-// Se ignoran `showArrow`, `showTags`, `showAttachments`, `hideUnresolved`, `search` y el alfa de los colores.
+// `search` y `hideUnresolved` pasan tal cual; se ignoran `showArrow`, `showTags`, `showAttachments`
+// (el grafo nunca dibuja adjuntos) y el alfa de los colores.
 
 import type { GroupRule, NumericKey } from './graphSettings'
+import { parseSearch, type SearchQuery } from './searchQuery'
 
 export const OBSIDIAN_GRAPH_FILE = '.obsidian/graph.json'
+export const OBSIDIAN_APP_FILE = '.obsidian/app.json'
 const DEFAULT_REPEL = 10
 const DEFAULT_LINK_DISTANCE = 250
 const DEFAULT_CENTER = 0.518713248970312
 const MAX_RGB = 0xffffff
-const QUERY_TERM = /^(path|file|tag):(?:"([^"]*)"|(\S+))/
 
 export interface ObsidianGraph {
   groups: GroupRule[]
@@ -25,6 +27,8 @@ export interface ObsidianGraph {
   forces: Partial<Record<NumericKey, number>>
   lineWidth?: number
   showOrphans?: boolean
+  search: SearchQuery | null
+  hideUnresolved: boolean
   // Consultas que no se pudieron traducir, con el motivo.
   ignored: string[]
 }
@@ -34,35 +38,15 @@ export function rgbToHex(rgb: number): string | null {
   return `#${rgb.toString(16).padStart(6, '0')}`
 }
 
-type Term = 'path' | 'file' | 'tag'
-
-// Admite términos `path:`, `file:` y `tag:` separados por espacios (se exigen todos), uno por tipo.
-// OR, negaciones, paréntesis, regex y el resto de operadores devuelven null.
-export function parseQuery(query: string): Pick<GroupRule, Term> | null {
-  const found: Pick<GroupRule, Term> = {}
-  let rest = query.trim()
-  while (rest !== '') {
-    const match = QUERY_TERM.exec(rest)
-    if (match === null) return null
-    const term = match[1] as Term
-    const raw = match[2] ?? match[3]
-    const value = term === 'tag' ? raw.replace(/^#/, '').toLowerCase() : raw
-    if (value === '' || found[term] !== undefined) return null
-    found[term] = value
-    rest = rest.slice(match[0].length).trimStart()
-  }
-  return Object.keys(found).length === 0 ? null : found
-}
-
-function parseGroup(entry: unknown): { rule: GroupRule } | { reason: string; query: string } {
+function parseGroup(entry: unknown): { rule: GroupRule; unsupported: string[] } | { reason: string; query: string } {
   const { query, color } = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>
   if (typeof query !== 'string') return { reason: 'no query', query: '' }
   const rgb = (color as { rgb?: unknown } | undefined)?.rgb
   const hex = typeof rgb === 'number' ? rgbToHex(rgb) : null
   if (hex === null) return { reason: 'invalid colour', query }
-  const terms = parseQuery(query)
-  if (terms === null) return { reason: 'unsupported query', query }
-  return { rule: { ...terms, label: query.trim(), color: hex } }
+  const { query: parsed, unsupported } = parseSearch(query)
+  if (parsed === null) return { reason: 'unsupported query', query }
+  return { rule: { query: parsed, label: query.trim(), color: hex }, unsupported }
 }
 
 function finiteNumber(value: unknown): number | undefined {
@@ -95,9 +79,13 @@ export function parseObsidianGraph(text: string): ObsidianGraph | null {
   const ignored: string[] = []
   for (const entry of Array.isArray(file.colorGroups) ? file.colorGroups : []) {
     const parsed = parseGroup(entry)
-    if ('rule' in parsed) groups.push(parsed.rule)
-    else ignored.push(`${parsed.query || '(group)'}: ${parsed.reason}`)
+    if ('rule' in parsed) {
+      groups.push(parsed.rule)
+      for (const term of parsed.unsupported) ignored.push(`${parsed.rule.label}: unsupported term ${term}`)
+    } else ignored.push(`${parsed.query || '(group)'}: ${parsed.reason}`)
   }
+  const search = typeof file.search === 'string' ? parseSearch(file.search) : { query: null, unsupported: [] }
+  for (const term of search.unsupported) ignored.push(`search: unsupported term ${term}`)
   return {
     groups,
     forces: definedOnly({
@@ -108,6 +96,8 @@ export function parseObsidianGraph(text: string): ObsidianGraph | null {
     }),
     lineWidth: finiteNumber(file.lineSizeMultiplier),
     showOrphans: typeof file.showOrphans === 'boolean' ? file.showOrphans : undefined,
+    search: search.query,
+    hideUnresolved: file.hideUnresolved === true,
     ignored,
   }
 }

@@ -1,16 +1,16 @@
 // Ajustes del grafo: valores por defecto, rangos y validación. Sin dependencia de vscode
 // porque lo usan la extensión (config y mensajes de la página) y la propia página.
 
+import type { SearchQuery } from './searchQuery'
+
 export type ColorBy = 'folder' | 'rules' | 'none'
 
 export interface GroupRule {
   folder?: string
   prefix?: string
   // Solo las reglas que salen de `.obsidian/graph.json`: nunca de los ajustes de VS Code.
-  // `path` y `file` buscan texto contenido (como Obsidian); `label` es la consulta original.
-  path?: string
-  file?: string
-  tag?: string
+  // `label` es la consulta original.
+  query?: SearchQuery
   label?: string
   color: string
 }

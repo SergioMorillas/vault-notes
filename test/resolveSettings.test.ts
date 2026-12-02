@@ -29,10 +29,21 @@ describe('resolveSettings', () => {
     expect(settings.gravity).toBe(0)
     expect(settings.nodeSize).toBe(3)
     expect(settings.colorBy).toBe('rules')
-    expect(settings.groups[0].path).toBe('wiki')
+    expect(settings.groups[0].label).toBe('path:"wiki"')
     expect(groupsFromObsidian).toBe(true)
     expect(lineWidth).toBe(2)
     expect(showOrphans).toBe(false)
+  })
+
+  it('carries the Obsidian filters, with ignore patterns from app.json', () => {
+    const withSearch = parseObsidianGraph(JSON.stringify({ search: '-file:index', hideUnresolved: true }))
+    const { filters } = resolveSettings({}, withSearch, ['raw/'])
+    expect(filters).toEqual({
+      ignore: ['raw/'],
+      search: [[{ kind: 'file', value: 'index', negated: true }]],
+      hideUnresolved: true,
+    })
+    expect(resolveSettings({}, null).filters).toEqual({ ignore: [], search: null, hideUnresolved: false })
   })
 
   it('lets an explicit VS Code value win over the file', () => {

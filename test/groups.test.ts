@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import { parseSearch } from '../src/searchQuery'
 import { NO_GROUP, PALETTE, assignGroups, assignPalette, ruleMatches, ruleName, topFolder, type GroupNode } from '../src/page/groups'
+
+function q(text: string) {
+  return parseSearch(text).query ?? undefined
+}
 
 function note(folder: string, label: string, ghost = false, tags?: string[]): GroupNode {
   return { folder, label, ghost, tags }
@@ -7,18 +12,18 @@ function note(folder: string, label: string, ghost = false, tags?: string[]): Gr
 
 describe('ruleMatches (Obsidian rules)', () => {
   it('matches path as a case-insensitive substring of the whole path', () => {
-    expect(ruleMatches({ path: '01-comun', color: '#000000' }, note('01-Comun/sub', 'x'))).toBe(true)
-    expect(ruleMatches({ path: 'comun/x', color: '#000000' }, note('01-Comun', 'x'))).toBe(true)
-    expect(ruleMatches({ path: 'webs', color: '#000000' }, note('10-Otro', 'x'))).toBe(false)
+    expect(ruleMatches({ query: q('path:01-comun'), color: '#000000' }, note('01-Comun/sub', 'x'))).toBe(true)
+    expect(ruleMatches({ query: q('path:comun/x'), color: '#000000' }, note('01-Comun', 'x'))).toBe(true)
+    expect(ruleMatches({ query: q('path:webs'), color: '#000000' }, note('10-Otro', 'x'))).toBe(false)
   })
 
   it('matches file as a substring of the file name only', () => {
-    expect(ruleMatches({ file: 'Tablero', color: '#000000' }, note('a', '00-tablero'))).toBe(true)
-    expect(ruleMatches({ file: 'a', color: '#000000' }, note('a', 'zzz'))).toBe(false)
+    expect(ruleMatches({ query: q('file:Tablero'), color: '#000000' }, note('a', '00-tablero'))).toBe(true)
+    expect(ruleMatches({ query: q('file:a'), color: '#000000' }, note('a', 'zzz'))).toBe(false)
   })
 
   it('matches tags exactly and by nesting, never by string prefix', () => {
-    const rule = { tag: 'proyecto', color: '#000000' }
+    const rule = { query: q('tag:proyecto'), color: '#000000' }
     expect(ruleMatches(rule, note('', 'x', false, ['proyecto']))).toBe(true)
     expect(ruleMatches(rule, note('', 'x', false, ['proyecto/alpha']))).toBe(true)
     expect(ruleMatches(rule, note('', 'x', false, ['proyectos']))).toBe(false)
@@ -26,7 +31,7 @@ describe('ruleMatches (Obsidian rules)', () => {
   })
 
   it('names a rule by its Obsidian query', () => {
-    expect(ruleName({ path: 'a', label: 'path:"a"', color: '#000000' })).toBe('path:"a"')
+    expect(ruleName({ query: q('path:a'), label: 'path:"a"', color: '#000000' })).toBe('path:"a"')
   })
 })
 
