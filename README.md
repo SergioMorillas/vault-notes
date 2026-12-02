@@ -139,6 +139,8 @@ Disabled in untrusted workspaces.
 
 ![Colour groups from .obsidian/graph.json](media/screenshots/09-obsidian-groups.png)
 
+![Notes hidden by Obsidian's filters (index.md and log.md excluded)](media/screenshots/10-obsidian-filters.png)
+
 ## Development
 
 ```sh
