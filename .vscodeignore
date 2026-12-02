@@ -1,9 +1,8 @@
 **
 !dist/extension.js
 !dist/graphPage.js
-!media/**
+!media/*.*
 !package.json
 !README.md
 !CHANGELOG.md
 !LICENSE
-media/screenshots/**
